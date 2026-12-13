@@ -1,0 +1,5 @@
+# Copyright (c) 2022 Nitro Agility S.r.l.
+# SPDX-License-Identifier: Apache-2.0
+spiffe==0.4.0
+opentelemetry-sdk==1.46.1
+opentelemetry-exporter-otlp-proto-http==1.46.1

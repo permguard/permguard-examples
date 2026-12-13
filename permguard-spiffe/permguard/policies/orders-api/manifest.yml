@@ -1,0 +1,29 @@
+# Copyright (c) 2022 Nitro Agility S.r.l.
+# SPDX-License-Identifier: Apache-2.0
+metadata:
+  kind: policy
+  name: orders-api
+  description: Who may call which route of the orders API, from which workload, in Cedar and in Rego.
+  author: Nitro Agility S.r.l.
+  license: Apache-2.0
+runtimes:
+  cedar:
+    language: { name: cedar, constraint: ">=4.0.0" }
+    engine:   { name: permguard, constraint: ">=0.1.0 <0.2.0" }
+  rego:
+    language: { name: rego, constraint: ">=1.0.0" }
+    engine:   { name: permguard, constraint: ">=0.1.0 <0.2.0" }
+partitions:
+  # The same rules twice, one partition per language: a request picks them with its profile.
+  cedar:
+    runtime: cedar
+    schema: false
+    input: { type: permguard.cedar.entities.v1, required: false }
+  rego:
+    runtime: rego
+    schema: false
+profiles:
+  # Both languages answer, combined: a deny wins, otherwise a permit wins.
+  default: { type: permguard.api.pdp.native.v1, partitions: [cedar, rego] }
+  cedar: { type: permguard.api.pdp.native.v1, partitions: [cedar] }
+  rego: { type: permguard.api.pdp.native.v1, partitions: [rego] }

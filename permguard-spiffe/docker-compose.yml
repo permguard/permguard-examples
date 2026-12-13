@@ -1,0 +1,217 @@
+# Copyright (c) 2022 Nitro Agility S.r.l.
+# SPDX-License-Identifier: Apache-2.0
+#
+# A shop's orders API, authorized by Permguard, called by workloads that SPIFFE identifies, with its
+# decision log analysed by a pipeline that reports in Open Decision Lineage:
+#
+#   browser ──► shop-bff ══ mTLS, SPIFFE SVIDs ══► orders-api
+#                  │ asks ledger shop-bff               │ asks ledger orders-api
+#                  └──────────► Permguard Data Plane ◄──┘
+#                                        │ decision logs of both ledgers
+#                decision-pipeline ◄── Control Plane
+#                  ├──► the UI's Decision logs page
+#                  └──► ODL spans to Permguard Admin, when it listens
+#
+#   spire-server       the trust domain `acme-shop.com`: its CA and its registration entries
+#   spire-bootstrap    one-shot: the agent's join token, the workloads' entries, the trust bundle
+#   spire-agent        attests itself, then serves the Workload API on a shared socket
+#   permguard-init     one-shot: the Host identity and the admin listener's certificate
+#   permguard          the all-in-one: Authority, Control and Data Planes
+#   permguard-setup    one-shot: proves the policies, publishes them, names them for the services
+#   orders-api         the REST API: mTLS with its SVID, every route asked of Permguard
+#   shop-bff           the backend for frontend: serves the UI, calls the API with its SVID
+#   decision-pipeline  reads the decision log, detects, reports in ODL, feeds the UI's second page
+#
+# `task up` starts it, `task down` removes every container, volume and locally built image.
+# Versions and host ports are overridable from the environment.
+
+name: permguard-spiffe
+
+x-hardened: &hardened
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+x-bootstrap-build: &bootstrap-build
+  context: ./bootstrap
+  args:
+    SPIRE_VERSION: ${SPIRE_VERSION:-1.16.0}
+    PERMGUARD_VERSION: ${PERMGUARD_VERSION:-0.1.39}
+
+x-services: &services
+  <<: *hardened
+  build: ./services
+  image: permguard-spiffe/services:local
+  restart: unless-stopped
+
+services:
+  # -----------------------------------------------------------------------------------------------
+  # SPIFFE: SPIRE Server and Agent
+  # -----------------------------------------------------------------------------------------------
+
+  spire-server:
+    <<: *hardened
+    image: ghcr.io/spiffe/spire-server:${SPIRE_VERSION:-1.16.0}
+    command: ["-config", "/etc/spire/server/server.conf"]
+    volumes:
+      - ./spire/server.conf:/etc/spire/server/server.conf:ro
+      # The admin API's socket, shared with `spire-bootstrap` alone.
+      - spire-server-socket:/tmp/spire-server/private
+    healthcheck:
+      test: ["CMD", "/opt/spire/bin/spire-server", "healthcheck"]
+      interval: 2s
+      timeout: 3s
+      retries: 60
+
+  spire-bootstrap:
+    <<: *hardened
+    build: *bootstrap-build
+    image: permguard-spiffe/bootstrap:local
+    command: ["spire.sh"]
+    volumes:
+      - spire-server-socket:/tmp/spire-server/private
+      - spire-bootstrap:/run/spire/bootstrap
+    depends_on:
+      spire-server: { condition: service_healthy }
+
+  spire-agent:
+    image: ghcr.io/spiffe/spire-agent:${SPIRE_VERSION:-1.16.0}
+    command: ["-config", "/etc/spire/agent/agent.conf"]
+    volumes:
+      - ./spire/agent.conf:/etc/spire/agent/agent.conf:ro
+      - spire-bootstrap:/run/spire/bootstrap:ro
+      # The Workload API's socket, which the workloads mount.
+      - spire-agent-socket:/run/spire/sockets
+    healthcheck:
+      test: ["CMD", "/opt/spire/bin/spire-agent", "healthcheck", "-socketPath", "/run/spire/sockets/agent.sock"]
+      interval: 2s
+      timeout: 3s
+      retries: 60
+    depends_on:
+      spire-bootstrap: { condition: service_completed_successfully }
+
+  # -----------------------------------------------------------------------------------------------
+  # Permguard
+  # -----------------------------------------------------------------------------------------------
+
+  permguard-init:
+    <<: *hardened
+    build: *bootstrap-build
+    image: permguard-spiffe/bootstrap:local
+    user: "65532:65532"
+    command: ["permguard-init.sh"]
+    volumes:
+      - ./permguard/config.yml:/etc/permguard/config.yml:ro
+      - permguard-data:/var/lib/permguard
+      - permguard-shared:/run/permguard
+      - permguard-tls:/etc/permguard/tls
+
+  permguard:
+    <<: *hardened
+    image: ghcr.io/permguard/permguard/all-in-one:${PERMGUARD_VERSION:-0.1.39}
+    volumes:
+      - ./permguard/config.yml:/etc/permguard/config.yml:ro
+      - permguard-tls:/etc/permguard/tls:ro
+      - permguard-data:/var/lib/permguard
+    # On the host's loopback, for the `permguard` CLI: Host, Control, Data and Authority Planes, each
+    # on its usual port plus 10000, so the example runs beside a Permguard already on the usual ones.
+    ports:
+      - "127.0.0.1:${PERMGUARD_HOST_PORT:-15443}:5443"
+      - "127.0.0.1:${PERMGUARD_CONTROL_PORT:-16443}:6443"
+      - "127.0.0.1:${PERMGUARD_DATA_PORT:-17443}:7443"
+      - "127.0.0.1:${PERMGUARD_AUTHORITY_PORT:-18443}:8443"
+    depends_on:
+      permguard-init: { condition: service_completed_successfully }
+
+  permguard-setup:
+    <<: *hardened
+    build: *bootstrap-build
+    image: permguard-spiffe/bootstrap:local
+    user: "65532:65532"
+    command: ["permguard.sh"]
+    volumes:
+      - permguard-shared:/run/permguard
+      - ./permguard/policies:/opt/policies:ro
+    depends_on:
+      permguard: { condition: service_started }
+
+  # -----------------------------------------------------------------------------------------------
+  # The workloads
+  # -----------------------------------------------------------------------------------------------
+
+  orders-api:
+    <<: *services
+    # The Unix user SPIRE knows it by (`unix:uid:10002`).
+    user: "10002:10002"
+    command: ["python", "orders_api.py"]
+    # The agent's process table: the Unix workload attestor reads the caller's uid from it, which it
+    # can only do for a process it can see. A restarted agent takes its namespace and this process
+    # with it; the restart policy brings the workload back into the new one.
+    pid: "service:spire-agent"
+    environment:
+      SPIFFE_ENDPOINT_SOCKET: unix:///run/spire/sockets/agent.sock
+      PERMGUARD_DATA_URL: http://permguard:7443
+      PERMGUARD_LEDGER: orders-api
+    volumes:
+      - spire-agent-socket:/run/spire/sockets:ro
+      - permguard-shared:/run/permguard:ro
+    depends_on:
+      spire-agent: { condition: service_healthy }
+      permguard-setup: { condition: service_completed_successfully }
+
+  shop-bff:
+    <<: *services
+    # The Unix user SPIRE knows it by (`unix:uid:10001`).
+    user: "10001:10001"
+    command: ["python", "shop_bff.py"]
+    pid: "service:spire-agent"
+    environment:
+      SPIFFE_ENDPOINT_SOCKET: unix:///run/spire/sockets/agent.sock
+      ORDERS_API_HOST: orders-api
+      ORDERS_API_SPIFFE_ID: spiffe://acme-shop.com/orders-api
+      PIPELINE_URL: http://decision-pipeline:8080
+      # The BFF asks Permguard too, in its own ledger, before it calls the API.
+      PERMGUARD_DATA_URL: http://permguard:7443
+      PERMGUARD_LEDGER: shop-bff
+    volumes:
+      - spire-agent-socket:/run/spire/sockets:ro
+      - permguard-shared:/run/permguard:ro
+      # The policies, for the UI to show beside each decision.
+      - ./permguard/policies:/opt/policies:ro
+    ports:
+      - "127.0.0.1:${APP_PORT:-18000}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz', timeout=2)"]
+      interval: 2s
+      timeout: 3s
+      retries: 60
+    depends_on:
+      permguard-setup: { condition: service_completed_successfully }
+      orders-api: { condition: service_started }
+      decision-pipeline: { condition: service_started }
+
+  decision-pipeline:
+    <<: *services
+    user: "10003:10003"
+    command: ["python", "pipeline.py"]
+    environment:
+      PERMGUARD_CONTROL_URL: http://permguard:6443
+      # Both services' ledgers: the BFF's coarse check, then the API's fine one.
+      PERMGUARD_LEDGERS: shop-bff,orders-api
+      # Permguard Admin's ODL receiver (Settings › Observability), on the host. Empty: no export.
+      ODL_OTLP_ENDPOINT: ${ODL_OTLP_ENDPOINT-http://host.docker.internal:14318/v1/traces}
+    extra_hosts:
+      # Docker Desktop provides it; on Linux it has to be asked for.
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - permguard-shared:/run/permguard:ro
+    stop_grace_period: 15s
+    depends_on:
+      permguard-setup: { condition: service_completed_successfully }
+
+volumes:
+  spire-server-socket:
+  spire-bootstrap:
+  spire-agent-socket:
+  permguard-data:
+  permguard-shared:
+  permguard-tls:

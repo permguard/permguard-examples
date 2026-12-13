@@ -1,0 +1,23 @@
+# Copyright (c) 2022 Nitro Agility S.r.l.
+# SPDX-License-Identifier: Apache-2.0
+#
+# One pair of tasks per example: `up-<example>` starts it, `down-<example>` removes everything it
+# created. Each example's own Taskfile has the rest. The Makefile beside this file has the same targets.
+
+version: "3"
+
+includes:
+  permguard-spiffe:
+    taskfile: ./permguard-spiffe/Taskfile.yml
+    dir: ./permguard-spiffe
+
+tasks:
+  up-permguard-spiffe:
+    desc: Start the Permguard and SPIFFE example
+    cmds:
+      - task: permguard-spiffe:up
+
+  down-permguard-spiffe:
+    desc: Remove everything the Permguard and SPIFFE example created
+    cmds:
+      - task: permguard-spiffe:down

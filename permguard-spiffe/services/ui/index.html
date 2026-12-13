@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<!-- Copyright (c) 2022 Nitro Agility S.r.l. -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Acme Shop · Permguard + SPIFFE example</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230d9488' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 7h12l-1 13H7L6 7Z'/%3E%3Cpath d='M9 7a3 3 0 0 1 6 0'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+  <!-- Monaco, the editor of VS Code, shows the JSON: served from this image, nothing fetched. -->
+  <script src="vendor/monaco/vs/loader.js" defer></script>
+  <script src="i18n.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <!-- The example application's own name and icon: an invented shop, not a product. -->
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M6 7h12l-1 13H7L6 7Z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>
+        </span>
+        <div class="brand-text">
+          <strong>Acme Shop</strong>
+          <span data-i18n="brand.sub">Orders · SPIFFE example</span>
+        </div>
+      </div>
+
+      <nav class="nav" aria-label="Views">
+        <p class="nav-section" data-i18n="nav.section">Example</p>
+        <a class="nav-item" href="#application" data-view="application">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span data-i18n="nav.app">Application</span>
+        </a>
+        <a class="nav-item" href="#decision-logs" data-view="decision-logs">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>
+          <span data-i18n="nav.logs">Decision logs</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-foot">
+        <p class="sidebar-label" data-i18n="side.workload">This workload</p>
+        <code id="side-spiffe-id" class="sidebar-id">…</code>
+        <p class="sidebar-label" data-i18n="side.trustDomain">Trust domain</p>
+        <code id="side-trust-domain" class="sidebar-id">…</code>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="topbar-title">
+          <h1 id="page-title">Orders API</h1>
+          <p id="page-subtitle"></p>
+        </div>
+        <div class="topbar-actions">
+          <span class="example-label">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3"/><path d="M7.5 15h9"/></svg>
+            <span data-i18n="top.example">Example</span>
+          </span>
+          <!-- The page's own menu, not a native select: the decision logs redraw every two seconds,
+               and a browser closes an open native menu when the page around it changes. -->
+          <div class="language" id="language-menu">
+            <span class="visually-hidden" id="language-label" data-i18n="top.language">Language</span>
+            <button type="button" class="language-button" id="language" aria-haspopup="listbox" aria-expanded="false" aria-controls="language-list" aria-labelledby="language-label language-name">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.3 2.5 3.4 5.5 3.4 9s-1.1 6.5-3.4 9c-2.3-2.5-3.4-5.5-3.4-9S9.7 5.5 12 3Z"/></svg>
+              <span id="language-name">English</span>
+              <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <ul class="language-list" id="language-list" role="listbox" tabindex="-1" aria-labelledby="language-label" hidden></ul>
+          </div>
+        </div>
+      </header>
+
+      <!-- ===================================================================================== -->
+      <!-- Application: who calls, on the left; what is called and what came back, on the right. -->
+      <!-- ===================================================================================== -->
+      <section id="view-application" class="view" aria-labelledby="page-title">
+        <div class="card flow-card">
+          <ol class="flow" id="flow">
+            <li class="flow-node" data-node="browser">
+              <span class="flow-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/></svg></span>
+              <span class="flow-name"><span data-i18n="flow.browser">Shop UI</span><span class="flow-tag flow-tag-role" data-i18n="flow.tagBrowser">browser</span></span>
+              <span class="flow-detail" data-i18n="flow.browserDetail">Holds the user's JWT</span>
+            </li>
+            <li class="flow-link"><span data-i18n="flow.http">HTTP</span></li>
+            <li class="flow-node" data-node="bff">
+              <span class="flow-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/></svg></span>
+              <span class="flow-name"><span data-i18n="flow.bff">Shop BFF</span><span class="flow-tag flow-tag-role" data-i18n="flow.tagServer">server</span><span class="flow-tag">SPIFFE ID</span></span>
+              <code class="flow-detail flow-spiffe" id="flow-bff-id">…</code>
+            </li>
+            <li class="flow-link flow-link-secure"><span data-i18n="flow.mtls">mTLS · SPIFFE</span></li>
+            <li class="flow-node" data-node="api">
+              <span class="flow-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/></svg></span>
+              <span class="flow-name"><span data-i18n="flow.api">Orders API</span><span class="flow-tag flow-tag-role" data-i18n="flow.tagServer">server</span><span class="flow-tag">SPIFFE ID</span></span>
+              <code class="flow-detail flow-spiffe" id="flow-api-id">…</code>
+            </li>
+            <li class="flow-link"><span data-i18n="flow.asks">asks</span></li>
+            <li class="flow-node" data-node="permguard">
+              <span class="flow-icon flow-icon-permguard"><img src="permguard-symbol.svg" alt=""></span>
+              <span class="flow-name">Permguard</span>
+              <span class="flow-detail" data-i18n="flow.dataPlane">Data Plane</span>
+            </li>
+          </ol>
+          <p class="flow-explain" data-i18n="flow.explain"></p>
+        </div>
+
+        <!-- Three panes, always in view on a desktop: who calls, the routes, and what came back (the
+             response, and the recent calls beside it as a second tab). The separators move. -->
+        <div class="grid-app" id="app-grid">
+          <section class="card pane caller-card" aria-labelledby="caller-title">
+            <header class="card-head">
+              <h2 id="caller-title" data-i18n="user.title">1. Choose a user</h2>
+              <p data-i18n="user.hint">The browser creates a JWT for the user you choose.</p>
+            </header>
+            <div class="personas" id="personas" role="radiogroup"></div>
+
+            <header class="card-head card-head-spaced">
+              <h2 data-i18n="engine.title">2. Choose the policy engine</h2>
+            </header>
+            <div class="segmented" id="engines" role="radiogroup"></div>
+            <p class="muted engine-desc" id="engine-desc"></p>
+
+            <!-- The token, under its warning: closed by default, opened in place. -->
+            <details class="token-box" id="token-box">
+              <summary class="callout callout-warning callout-compact">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4M12 17h.01"/></svg>
+                <p><strong data-i18n="token.noteTitle">Example only: no identity provider</strong> <span data-i18n="token.short">The API reads this token without validating it.</span> <span class="link" id="token-toggle" data-i18n="token.show">See the token</span></p>
+                <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+              </summary>
+              <div class="token-body">
+                <p class="token-note" data-i18n="token.note"></p>
+                <code class="jwt" id="jwt"></code>
+                <h3 class="subhead" data-i18n="token.claims">Claims</h3>
+                <pre id="claims"></pre>
+              </div>
+            </details>
+          </section>
+
+          <div class="gutter gutter-col" role="separator" aria-orientation="vertical" tabindex="0" data-split="0" data-i18n-label="layout.resize"></div>
+
+          <section class="card pane workbench" aria-labelledby="routes-title">
+            <header class="card-head">
+              <h2 id="routes-title" data-i18n="tab.routes">3. Call a route</h2>
+              <p data-i18n="routes.hint">Permguard authorizes each call before the API runs it.</p>
+            </header>
+            <ul class="routes pane-scroll" id="routes"></ul>
+          </section>
+
+          <div class="gutter gutter-col" role="separator" aria-orientation="vertical" tabindex="0" data-split="1" data-i18n-label="layout.resize"></div>
+
+          <section class="card pane response-card" aria-labelledby="tab-response">
+            <div class="pane-tabs">
+              <div class="tabs tabs-main" role="tablist" id="result-tabs">
+                <button type="button" role="tab" data-tab="response" id="tab-response" aria-controls="panel-response"><span data-i18n="tab.response">Response</span></button>
+                <button type="button" role="tab" data-tab="history" id="tab-history" aria-controls="panel-history"><span data-i18n="tab.history">Recent calls</span><span class="tab-count" id="history-count" hidden></span></button>
+              </div>
+              <div class="badges" id="result-badges"></div>
+            </div>
+
+            <div class="tab-panel pane-scroll" role="tabpanel" id="panel-response" aria-labelledby="tab-response">
+              <p class="empty" id="result-empty" data-i18n="result.empty">Call a route to see the response and Permguard's decision.</p>
+              <div class="result" id="result-body" hidden>
+                <!-- Pinned while the rest scrolls: the call in one line, what came of it, and the two
+                     services that asked Permguard, in the order they asked. -->
+                <div class="result-head">
+                  <div class="result-summary" aria-live="polite">
+                    <p class="result-call" id="result-call"></p>
+                    <p class="result-outcome" id="result-outcome"></p>
+                  </div>
+                  <div class="services" id="services" role="radiogroup"></div>
+                </div>
+                <p class="service-note" id="service-note"></p>
+                <dl class="facts" id="service-facts"></dl>
+                <div class="segmented segmented-small" id="code-tabs" role="radiogroup"></div>
+                <div class="code" id="result-code">
+                  <div class="code-editor" id="result-code-editor"></div>
+                  <pre class="code-fallback" id="result-code-fallback"></pre>
+                </div>
+              </div>
+            </div>
+
+            <div class="tab-panel pane-scroll" role="tabpanel" id="panel-history" aria-labelledby="tab-history" hidden>
+              <p class="muted panel-hint" data-i18n="history.hint">Select a call to see its response again.</p>
+              <div class="table-wrap">
+                <table class="table table-compact" id="history">
+                  <thead>
+                    <tr>
+                      <th data-i18n="col.user">User</th>
+                      <th data-i18n="col.call">Call</th>
+                      <th data-i18n="col.decision">Decision</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+              <p class="empty" id="history-empty" data-i18n="history.empty">No calls yet.</p>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <!-- ===================================================================================== -->
+      <!-- Decision logs                                                                         -->
+      <!-- ===================================================================================== -->
+      <section id="view-decision-logs" class="view" hidden aria-labelledby="page-title">
+        <p class="callout callout-error" id="logs-unavailable" hidden data-i18n="logs.unavailable">The decision pipeline does not answer yet.</p>
+
+        <section class="admin-banner" aria-labelledby="admin-title">
+          <img class="admin-logo" src="permguard-symbol.svg" alt="">
+          <div class="admin-body">
+            <h2 id="admin-title" data-i18n="admin.title">See more in Permguard Admin</h2>
+            <p data-i18n="admin.text">This page is a simple view. Permguard Admin shows every run, batch and step of this pipeline, next to the decisions it read.</p>
+            <ol class="admin-steps">
+              <li id="admin-step1"></li>
+              <li id="admin-step2"></li>
+            </ol>
+          </div>
+          <p class="admin-status" id="export"></p>
+        </section>
+
+        <div class="kpis">
+          <div class="card kpi"><span class="kpi-label" data-i18n="kpi.decisions">Decisions</span><strong id="kpi-decisions">0</strong></div>
+          <div class="card kpi kpi-permit"><span class="kpi-label" data-i18n="kpi.permit">Permitted</span><strong id="kpi-permit">0</strong></div>
+          <div class="card kpi kpi-deny"><span class="kpi-label" data-i18n="kpi.deny">Denied</span><strong id="kpi-deny">0</strong></div>
+          <div class="card kpi kpi-finding"><span class="kpi-label" data-i18n="kpi.findings">Findings</span><strong id="kpi-findings">0</strong></div>
+        </div>
+
+        <section class="card">
+          <header class="card-head card-head-row">
+            <div>
+              <h2 data-i18n="pipeline.title">Decision pipeline</h2>
+              <p data-i18n="pipeline.desc">Reads the decision log from the Control Plane and reports every batch in Open Decision Lineage (ODL 0.1).</p>
+            </div>
+            <span class="pill" id="run-state"></span>
+          </header>
+          <ol class="steps" id="steps"></ol>
+          <dl class="facts" id="pipeline-facts"></dl>
+        </section>
+
+        <!-- What the pipeline read, and what it found in it: one card, two tabs. -->
+        <section class="card log-card">
+          <div class="tabs tabs-main" role="tablist" id="log-tabs">
+            <button type="button" role="tab" data-tab="decisions" id="tab-decisions" aria-controls="panel-decisions"><span data-i18n="decisions.title">Decisions</span><span class="tab-count" id="decisions-count">0</span></button>
+            <button type="button" role="tab" data-tab="findings" id="tab-findings" aria-controls="panel-findings"><span data-i18n="findings.title">Findings</span><span class="tab-count" id="findings-count">0</span></button>
+          </div>
+
+          <div class="tab-panel" role="tabpanel" id="panel-decisions" aria-labelledby="tab-decisions">
+            <header class="card-head">
+              <p data-i18n="decisions.note">Permguard records the user pseudonymised. The roles and the calling workload are recorded in clear because the configuration names them.</p>
+            </header>
+            <div class="table-wrap table-wrap-rows">
+              <table class="table" id="decisions">
+                <thead>
+                  <tr>
+                    <th data-i18n="col.time">Time</th>
+                    <th data-i18n="col.service">Asked by</th>
+                    <th data-i18n="col.user">User</th>
+                    <th data-i18n="col.roles">Roles</th>
+                    <th data-i18n="col.workload">Workload</th>
+                    <th data-i18n="col.call">Call</th>
+                    <th data-i18n="col.engine">Engine</th>
+                    <th data-i18n="col.decision">Decision</th>
+                    <th data-i18n="col.policies">Policies</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <p class="empty" id="decisions-empty" data-i18n="decisions.empty">No decisions yet. Call a route on the Application page.</p>
+          </div>
+
+          <div class="tab-panel" role="tabpanel" id="panel-findings" aria-labelledby="tab-findings" hidden>
+            <ul class="findings" id="findings"></ul>
+            <p class="empty" id="findings-empty" data-i18n="findings.empty">No findings yet.</p>
+          </div>
+        </section>
+      </section>
+
+      <footer class="footer">
+        <span data-i18n="footer.text">An example of Permguard with SPIFFE. Not for production.</span>
+      </footer>
+    </main>
+  </div>
+</body>
+</html>

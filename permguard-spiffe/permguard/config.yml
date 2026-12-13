@@ -1,0 +1,137 @@
+# Copyright (c) 2022 Nitro Agility S.r.l.
+# SPDX-License-Identifier: Apache-2.0
+#
+# Permguard all-in-one for this example: the `config.docker.yml` of the release, without the
+# Tempo exporter this example does not run, with the Host's admin listener on its own loopback, and
+# with the two decision fields the governance view reads recorded in clear. The development profile,
+# plain HTTP and public grants: a laptop's sandbox, never a template for a deployment.
+
+development_mode: true
+autogenerate: true
+
+assurance:
+  profile: development
+
+working_dir: /var/lib/permguard
+
+log:
+  level: info
+  format: json
+
+experimental:
+  dogwood:
+    enabled: "false"
+
+host:
+  addr: 0.0.0.0:5443
+  # What anybody may do without a credential: a development convenience. A production deployment
+  # declares none, and callers present an access token of the Authority Plane.
+  authz:
+    public:
+      - operations: [catalog.read, catalog.write, policy.push, evidence.read]
+        selector: "plane/control/*"
+      - operations: [decision.evaluate]
+        selector: "plane/data/*"
+
+# The Host listener, on the container's loopback only: nothing outside the container reaches it.
+# It is what ships the Data Plane's decisions to this Host's own Control Plane, which the decision
+# log is read from: without it, decisions are recorded and never reach the log. It serves TLS only,
+# under the certificate `permguard-init` wrote.
+admin:
+  addr: 127.0.0.1:5444
+  tls:
+    cert: /etc/permguard/tls/admin.pem
+    key: /etc/permguard/tls/admin.key
+
+runtime:
+  planes:
+    - authority
+    - control
+    - data
+
+authority:
+  url: "http://localhost:8443"
+
+authorityPlane:
+  public:
+    http:
+      enabled: true
+      addr: 0.0.0.0:8443
+      advertised_url: http://permguard:8443
+    grpc:
+      enabled: true
+      addr: 0.0.0.0:8443
+
+controlPlane:
+  public:
+    http:
+      enabled: true
+      addr: 0.0.0.0:6443
+      advertised_url: http://permguard:6443
+    grpc:
+      enabled: true
+      addr: 0.0.0.0:6443
+  storage:
+    gc:
+      enabled: "true"
+      interval: "1h"
+      grace: "1h"
+  decisions:
+    enabled: "true"
+    directory: "data/decisions/store"
+    retention: "30d"
+
+dataPlane:
+  public:
+    http:
+      enabled: true
+      addr: 0.0.0.0:7443
+      advertised_url: http://permguard:7443
+    grpc:
+      enabled: true
+      addr: 0.0.0.0:7443
+  # The Data Plane follows the Control Plane in the same process: every zone and ledger it holds.
+  mirrors:
+    enabled: "true"
+    interval: "5s"
+    timeout: "1m"
+    parallelism: "4"
+  decisions:
+    cache:
+      partitions: "32"
+      bytes: "128M"
+    max_evaluations: "128"
+    log:
+      enabled: "true"
+      spool:
+        directory: "data/decisions/spool"
+        bytes: "64M"
+        age: "24h"
+      mode: "required"
+      sample: { permits: "1.0" }
+      # Recorded in clear, by name: the user's roles and the calling workload's SPIFFE ID, which the
+      # decision pipeline reads. The user's id stays pseudonymised, the rest of the context hashed.
+      include:
+        subject_properties: [roles]
+        resource_properties: []
+        context: [caller]
+
+limits:
+  # Every connection through Docker's port forwarding arrives from the network's gateway.
+  peer_exempt:
+    - 172.16.0.0/12
+
+operations:
+  keys:
+    enabled: true
+    publish_ahead: 5m
+    rotate_every: 1h
+    retain: 1d
+  secrets:
+    provider: directory
+    coordinator_root_ref: zone-root
+  audit:
+    pseudonym:
+      enabled: true
+      key_ref: audit-pseudonym
+      key_version: "v1"

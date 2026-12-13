@@ -1,0 +1,24 @@
+# Copyright (c) 2022 Nitro Agility S.r.l.
+# SPDX-License-Identifier: Apache-2.0
+#
+# The orders API's `reports-read` rule in Rego: the same rule as the Cedar policy `reports-read-cedar`.
+# Each module is compiled on its own, so each one states the workload it trusts.
+
+# METADATA
+# custom:
+#   alias: reports-read-rego
+package shop.reports_read
+
+import rego.v1
+
+default allow := false
+
+# Only admins read the sales report. Only the shop BFF may call the API.
+allow if {
+	input.context.caller == "spiffe://acme-shop.com/shop-bff"
+	input.action.name == "GET"
+	input.resource.type == "Route"
+	input.resource.id == "/api/reports/sales"
+	some role in input.subject.properties.roles
+	role in {"admin"}
+}
