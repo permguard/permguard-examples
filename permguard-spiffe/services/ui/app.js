@@ -244,7 +244,7 @@ function renderToken() {
     ".",
     h("span", { class: "jwt-signature" }, signature),
   );
-  $("#claims").textContent = JSON.stringify(state.claims, null, 2);
+  showClaims();
 }
 
 // The token's summary says what a click does: open it, or close it.
@@ -260,7 +260,7 @@ function renderRoutes() {
         { class: "route" },
         h("span", { class: `method method-${route.method}` }, route.method),
         h("span", { class: "route-text" }, h("code", {}, route.path), h("span", {}, t(route.label))),
-        h("button", { type: "button", class: "button", onclick: (event) => callRoute(route, event.currentTarget) }, svg(ICON_PLAY), t("routes.call")),
+        h("button", { type: "button", class: "button", title: t("routes.call"), "aria-label": `${t("routes.call")} ${route.method} ${route.path}`, onclick: (event) => callRoute(route, event.currentTarget) }, svg(ICON_PLAY), h("span", { class: "button-label" }, t("routes.call"))),
       ),
     ),
   );
@@ -272,12 +272,15 @@ async function callRoute(route, button) {
   const engine = state.engine;
   let result;
   try {
-    const response = await fetch("/bff/call", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ method: route.method, path: route.path, engine, token: state.token }),
-    });
-    result = await response.json();
+    const call = { method: route.method, path: route.path, engine, token: state.token };
+    const response = await fetch("/bff/call", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(call) });
+    const answer = await response.json();
+    result = answer;
+    // The browser's own call to the BFF, as it went: the BFF answers with the call's status.
+    result.wire = {
+      request: { method: "POST", path: "/bff/call", headers: [["Host", location.host], ["Content-Type", "application/json"]], body: call },
+      response: { status: response.status, reason: response.statusText, headers: [...response.headers.entries()], body: structuredClone(answer) },
+    };
   } catch (error) {
     result = { status: 0, error: String(error) };
   } finally {
@@ -372,7 +375,12 @@ function policyChips(policies) {
 // ---------------------------------------------------------------------------------------------
 
 const SERVICES = ["bff", "api"];
-const CODE_TABS = ["request", "answer", "policies", "sdk", "body"];
+// The code views, in two groups: the chosen service's exchange with Permguard, and the response.
+const CODE_GROUPS = [
+  ["permguard", ["request", "answer", "policies", "sdk"]],
+  ["call", ["callRequest", "callResponse"]],
+];
+const ICON_HTTP = '<path d="M4 8h14l-3-3M20 16H6l3 3"/>';
 const POLICY_LANGUAGES = { cedar: "Cedar", rego: "Rego" };
 const SDK_LANGUAGES = {
   python: { label: "Python", monaco: "python" },
@@ -441,8 +449,9 @@ function renderResult() {
   $("#service-note").textContent = exchange ? t(`service.note.${state.service}`) : t("service.skipped");
   const facts = $("#service-facts");
   facts.replaceChildren();
-  // A label over its value; what the value means, when it needs saying, in its tooltip.
-  const fact = (label, value, note) => facts.append(h("div", { class: "fact", title: note ? t(note) : null }, h("dt", {}, label), h("dd", {}, value)));
+  // A label over its value; what the value means, when it needs saying, in its tooltip. The grid
+  // fills its gaps: the wide policies come last, the rest packs in around them.
+  const fact = (label, value, note, wide) => facts.append(h("div", { class: `fact${wide ? " fact-wide" : ""}`, title: note ? t(note) : null }, h("dt", {}, label), h("dd", {}, value)));
   if (exchange) {
     fact(t("fact.ledger"), h("code", {}, `shop/${exchange.ledger}`));
     fact(t("fact.spiffe"), h("code", {}, exchange.workload || "—"));
@@ -453,24 +462,37 @@ function renderResult() {
       fact(t("fact.calledBy"), h("code", {}, exchange.caller || "—"), "fact.fromCert");
     }
     if (exchange.reason) fact(t("result.reason"), exchange.reason);
-    if (["permit", "deny"].includes(exchange.decision)) fact(t("result.policies"), policyChips(exchange.policies));
     if (exchange.decision_id) fact(t("result.decisionId"), h("code", {}, exchange.decision_id));
     // Permguard's own time, without the network: as its decision log recorded it, once the
     // pipeline has read it. Until then, or if it never comes, no time is shown at all.
     if (exchange.decided_us) {
       fact(t("fact.decisionTime"), t("result.ms", { ms: formatNumber(Math.round(exchange.decided_us / 10) / 100) }), "fact.decisionTimeAside");
     }
+    if (["permit", "deny"].includes(exchange.decision)) fact(t("result.policies"), policyChips(exchange.policies), null, true);
   }
   if (result.error && state.service === "api") fact(t("result.error"), t("result.unreached", { error: result.error }));
 
-  // The code: Permguard's request and response, the same call with a Permguard SDK, the body.
+  // The code: Permguard's request and response, the policies, the same call with a Permguard
+  // SDK; then the HTTP response's body and headers.
   const tabs = $("#code-tabs");
-  const available = exchange ? CODE_TABS : ["body"];
+  const groups = CODE_GROUPS.map(([group, names]) => [group, group === "permguard" && !exchange ? [] : names]).filter(([, names]) => names.length);
+  const available = groups.flatMap(([, names]) => names);
   if (!available.includes(state.tab)) state.tab = available[0];
-  radios(tabs, available.map((name) => [name, t(`tab.${name}`)]), state.tab, (name) => {
-    state.tab = name;
-    renderResult();
-  });
+  tabs.replaceChildren(
+    ...groups.map(([group, names]) => {
+      const choices = h("div", { class: "code-choices", role: "radiogroup", "aria-label": t(`code.${group}`) });
+      radios(choices, names.map((name) => [name, t(`tab.${name}`)]), state.tab, (name) => {
+        state.tab = name;
+        renderResult();
+      });
+      return h(
+        "div",
+        { class: `code-group code-group-${group}` },
+        h("span", { class: "code-group-label" }, group === "permguard" ? h("img", { src: "permguard-symbol.svg", alt: "" }) : svg(ICON_HTTP), t(`code.${group}`)),
+        choices,
+      );
+    }),
+  );
   // A second row of choices under some tabs: the SDK's language, or the policies' language.
   for (const extra of document.querySelectorAll("#result-body .code-options")) extra.remove();
   const options = (label, entries, selected, choose) => {
@@ -501,7 +523,10 @@ function renderResult() {
     answer: () => ({ text: json(exchange.permguard_response), language: "json" }),
     policies: () => policyCode(exchange),
     sdk: () => ({ text: sdkSnippet(state.sdk, exchange.permguard_request), language: SDK_LANGUAGES[state.sdk].monaco }),
-    body: () => ({ text: json(result.body ?? (result.error ? { error: result.error } : null)), language: "json" }),
+    // The HTTP call the chosen service received, and what it answered: the browser's call to the
+    // BFF, or the BFF's call to the API.
+    callRequest: () => ({ text: httpText(state.service === "bff" ? result.wire && result.wire.request : result.api_http && result.api_http.request), language: "http" }),
+    callResponse: () => ({ text: httpText(state.service === "bff" ? result.wire && result.wire.response : result.api_http && result.api_http.response), language: "http" }),
   }[state.tab]();
   showCode(code.text, code.language, code.highlight || []);
 }
@@ -543,6 +568,15 @@ async function loadPolicies() {
     // The Policies tab says they cannot be shown.
   }
   if (state.result) renderResult();
+}
+
+// An HTTP message as it goes on the wire: its first line, its headers, a blank line, its body.
+function httpText(message) {
+  if (!message) return `${t("service.skipped")}\n`;
+  const first = message.method ? `${message.method} ${message.path} HTTP/1.1` : `HTTP/1.1 ${message.status} ${message.reason || ""}`.trimEnd();
+  const lines = [first, ...(message.headers || []).map(([name, value]) => `${name}: ${value}`)];
+  if (message.body !== undefined) lines.push("", JSON.stringify(message.body, null, 2));
+  return `${lines.join("\n")}\n`;
 }
 
 function json(value) {
@@ -671,6 +705,35 @@ println!("{}", if response.decision { "PERMIT" } else { "DENY" });`,
 // Monaco, once loaded; until then, or if it never loads, the same text in a plain block.
 let editor = null;
 let shown = { text: "", language: "json", highlight: [] };
+let claimsEditor = null;
+
+// The token's claims: JSON, so in Monaco too, sized to its lines.
+function showClaims() {
+  const text = JSON.stringify(state.claims, null, 2);
+  $("#claims").textContent = text;
+  $("#claims-code").style.height = `${text.split("\n").length * 18 + 16}px`;
+  if (claimsEditor && claimsEditor.getValue() !== text) claimsEditor.setValue(text);
+}
+
+// The options every viewer of the page shares: read-only, no minimap, no context menu.
+const VIEWER = {
+  readOnly: true,
+  domReadOnly: true,
+  automaticLayout: true,
+  minimap: { enabled: false },
+  scrollBeyondLastLine: false,
+  fontSize: 12.5,
+  lineHeight: 18,
+  lineNumbersMinChars: 3,
+  renderLineHighlight: "none",
+  contextmenu: false,
+  overviewRulerLanes: 0,
+  wordWrap: "on",
+  tabSize: 2,
+  scrollbar: { alwaysConsumeMouseWheel: false },
+  // No enclosing lines pinned over the text while it scrolls: in a viewer they read as clutter.
+  stickyScroll: { enabled: false },
+};
 let marks = [];
 
 function showCode(text, language, highlight = []) {
@@ -718,6 +781,19 @@ function registerPolicyLanguages(monaco) {
       ],
     },
   });
+  monaco.languages.register({ id: "http" });
+  monaco.languages.setMonarchTokensProvider("http", {
+    tokenizer: {
+      root: [
+        [/^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\b/, "keyword"],
+        [/^HTTP\/\d(\.\d)?/, "keyword"],
+        [/^[A-Za-z][\w-]*(?=:)/, "attribute.name"],
+        [/"([^"\\]|\\.)*"(?=\s*:)/, "type"],
+        [/\b(true|false|null)\b/, "keyword"],
+        ...common,
+      ],
+    },
+  });
   monaco.languages.register({ id: "rego" });
   monaco.languages.setMonarchTokensProvider("rego", {
     keywords: ["package", "import", "default", "if", "else", "some", "every", "in", "not", "with", "as", "contains", "true", "false", "null"],
@@ -740,24 +816,11 @@ function setUpMonaco() {
     ["vs/editor/editor.main"],
     () => {
       registerPolicyLanguages(window.monaco);
-      editor = window.monaco.editor.create($("#result-code-editor"), {
-        value: "",
-        language: "json",
-        readOnly: true,
-        domReadOnly: true,
-        automaticLayout: true,
-        minimap: { enabled: false },
-        scrollBeyondLastLine: false,
-        fontSize: 12.5,
-        lineNumbersMinChars: 3,
-        renderLineHighlight: "none",
-        contextmenu: false,
-        overviewRulerLanes: 0,
-        wordWrap: "on",
-        tabSize: 2,
-        scrollbar: { alwaysConsumeMouseWheel: false },
-      });
+      editor = window.monaco.editor.create($("#result-code-editor"), { ...VIEWER, value: "", language: "json" });
       $("#result-code").classList.add("has-editor");
+      claimsEditor = window.monaco.editor.create($("#claims-editor"), { ...VIEWER, value: "", language: "json", lineNumbers: "off", folding: false });
+      $("#claims-code").classList.add("has-editor");
+      showClaims();
       showCode(shown.text, shown.language, shown.highlight);
     },
     () => {

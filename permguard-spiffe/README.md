@@ -61,7 +61,18 @@ One page with two views, switched from the sidebar.
 The separators between the panes move, by mouse or with the arrow keys; a double click puts them back, and the page remembers where they were.
 On a narrow screen the panes stack.
 
-The response says how the call ended, then shows each service's exchange with Permguard, one at a time: its ledger, its SPIFFE ID, who called it, the decision, the policies that made it, and, in Monaco, the request sent to Permguard, Permguard's response, the same call written with a Permguard SDK (Python, Go, TypeScript, Java, C# or Rust), and the response body.
+The response says how the call ended, and keeps that line and the switch between the two services pinned while the rest scrolls.
+For the chosen service it shows its ledger, its SPIFFE ID, who called it, the decision, the policies that made it, and the time Permguard took to decide, as its decision log recorded it, without the network.
+Below, in Monaco, two groups of views:
+
+| Group     | View     | What it shows                                                                            |
+| --------- | -------- | ---------------------------------------------------------------------------------------- |
+| Permguard | Request  | The question the service sent to Permguard                                               |
+| Permguard | Response | Permguard's answer, as it came                                                           |
+| Permguard | Policies | The ledger's policies in Cedar or in Rego, with the ones that decided marked             |
+| Permguard | SDK      | The same question written with a Permguard SDK: Python, Go, TypeScript, Java, C# or Rust |
+| Call      | Request  | The HTTP request the service received: the browser's to the BFF, or the BFF's to the API |
+| Call      | Response | The HTTP response it gave, with its status, its headers and its body                     |
 
 **Decision logs** shows what the decision pipeline read from both ledgers: the decisions and which service asked for each, the pipeline's five steps, and its findings, in two tabs.
 It is a simple view, and a banner at its top says where to see more: Permguard Admin, which receives the pipeline's spans, and whether it is receiving them now.

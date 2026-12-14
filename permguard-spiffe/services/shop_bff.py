@@ -95,6 +95,11 @@ def call_api(context: ssl.SSLContext, method: str, path: str, token: str, engine
         answer = json.loads(response.read() or b"{}")
         return {
             "status": response.status,
+            # The HTTP exchange with the API, as it went, for the UI to show.
+            "http": {
+                "request": {"method": method, "path": path, "headers": [["Host", f"{API_HOST}:{API_PORT}"], *headers.items()]},
+                "response": {"status": response.status, "reason": response.reason, "headers": response.getheaders(), "body": answer},
+            },
             "body": answer.get("body"),
             "authorization": answer.get("authorization"),
             "server": server,
@@ -163,22 +168,24 @@ def make_handler(workload: Workload) -> type[BaseHTTPRequestHandler]:
             }
             if claims is None:
                 bff.update(decision="deny", reason="no bearer token")
-                self.json(200, {"status": 401, "body": {"error": "a bearer token is required"}, "bff": bff, "api": None})
+                self.json(401, {"status": 401, "body": {"error": "a bearer token is required"}, "bff": bff, "api": None})
                 return
             bff.update(ask(question(LEDGER, claims, method, template, "browser", PROFILES[engine])))
             log.info("%s %s as %s with %s: %s", method, template, claims.get("sub"), engine, bff["decision"])
             if bff["decision"] == "error":
-                self.json(200, {"status": 503, "body": {"error": "the authorization service is unavailable"}, "bff": bff, "api": None})
+                self.json(503, {"status": 503, "body": {"error": "the authorization service is unavailable"}, "bff": bff, "api": None})
                 return
             if bff["decision"] != "permit":
-                self.json(200, {"status": 403, "body": {"error": "forbidden by the shop BFF"}, "bff": bff, "api": None})
+                self.json(403, {"status": 403, "body": {"error": "forbidden by the shop BFF"}, "bff": bff, "api": None})
                 return
 
             # 2. On a permit, the call to the orders API, which asks its own ledger in turn.
             result = call_api(client, method, path, token, engine)
-            self.json(200, {
+            # The API's status is the BFF's own: the UI sees on the wire what the API answered.
+            self.json(result["status"], {
                 "status": result["status"],
                 "body": result.get("body"),
+                "api_http": result.get("http"),
                 "error": result.get("error"),
                 "bff": bff,
                 "api": result.get("authorization"),

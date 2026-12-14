@@ -123,6 +123,9 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .caller-card, .workbench, .response-card { container-type: inline-size; }
 /* A narrow caller pane stacks the engines rather than cut their names. */
 @container (max-width: 400px) {
+  .caller-card .segmented button { padding: 8px 4px; font-size: 13px; }
+}
+@container (max-width: 300px) {
   .caller-card .segmented { flex-direction: column; }
   .caller-card .segmented button { flex: none; }
 }
@@ -158,7 +161,13 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 @container (max-width: 420px) {
   .workbench .route { grid-template-columns: minmax(0, 1fr) auto; row-gap: 4px; }
   .workbench .route .method { grid-column: 1 / -1; }
+}
+/* A narrow routes pane keeps the button's icon: its name is in its tooltip, the path keeps the room. */
+@container (max-width: 340px) {
+  .workbench .route .button { padding: 6px 9px; }
+  .workbench .route .button-label { display: none; }
   .response-card #service-facts { grid-template-columns: minmax(0, 1fr); }
+  .response-card #service-facts .fact-wide { grid-column: auto; }
 }
 .card-head-spaced { margin-top: 24px; }
 .link { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
@@ -188,12 +197,13 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 #panel-response:not([hidden]) { display: flex; flex-direction: column; }
 .result { flex: 1 0 auto; display: flex; flex-direction: column; gap: 12px; }
 .result-head { display: flex; flex-direction: column; gap: 10px; }
-#service-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; margin: 0; font-size: 13px; }
+#service-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row dense; gap: 8px 16px; margin: 0; font-size: 13px; }
 @container (min-width: 640px) {
   .response-card #service-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 #service-facts .fact[title] { cursor: help; }
 #service-facts .fact { min-width: 0; }
+#service-facts .fact-wide { grid-column: span 2; }
 #service-facts dt { color: var(--muted); font-size: 12px; font-weight: 600; }
 #service-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .result-summary { display: flex; flex-direction: column; gap: 4px; }
@@ -213,10 +223,22 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .service-name { flex: 1 1 auto; font-weight: 600; font-size: 14px; min-width: 0; }
 .service-note { color: var(--muted); font-size: 13px; }
 .result .segmented-small { margin-top: 0; align-self: flex-start; flex-wrap: wrap; }
+/* The code views: each group a labelled strip of choices. */
+.code-groups { display: flex; flex-wrap: wrap; gap: 8px; }
+.code-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 3px; border-radius: 9px; background: #eef1f6; min-width: 0; }
+.code-group-label { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px 3px 6px; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
+.code-group-label img { width: 11px; height: 15px; }
+.code-group-label svg { width: 14px; height: 14px; }
+.code-choices { display: inline-flex; flex-wrap: wrap; gap: 2px; }
+.code-choices button { padding: 5px 10px; border: 0; border-radius: 6px; background: transparent; font: inherit; font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.code-choices button:hover { color: var(--text); }
+.code-choices button[aria-checked="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
 .code { position: relative; flex: 1 0 280px; min-height: 280px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: #fff; }
 .code-editor { position: absolute; inset: 6px 0; }
 .code-fallback { position: absolute; inset: 0; margin: 0; border: 0; border-radius: 0; max-height: none; }
 .code.has-editor .code-fallback { display: none; }
+.code-claims { flex: none; min-height: 0; margin-top: 8px; }
+.code-claims .code-editor { inset: 8px 0; }
 .code:not(.has-editor) .code-editor { display: none; }
 .service-chip { display: inline-block; padding: 1px 8px; border-radius: 6px; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .service-bff { background: #ccfbf1; color: #0f766e; }
@@ -339,7 +361,7 @@ pre { margin: 8px 0 0; padding: 12px 14px; border-radius: 10px; background: #f6f
 .facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .facts .verified { color: var(--permit); font-size: 12px; font-weight: 600; margin-left: 6px; white-space: nowrap; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.chip { padding: 1px 8px; border-radius: 6px; background: #eef1f6; font-family: var(--mono); font-size: 12px; }
+.chip { padding: 0 6px; border-radius: 5px; background: #eef1f6; font-family: var(--mono); font-size: 11px; line-height: 1.6; white-space: nowrap; }
 /* The two policy languages: violet and sky, never a green or a red that reads as permit or deny. */
 .chip-cedar { background: #f3e8ff; color: #7e22ce; }
 .chip-rego { background: #e0f2fe; color: #0369a1; }
