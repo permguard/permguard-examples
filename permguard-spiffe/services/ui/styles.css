@@ -229,6 +229,8 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .code-group-label { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px 3px 6px; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; }
 .code-group-label img { width: 11px; height: 15px; }
 .code-group-label svg { width: 14px; height: 14px; }
+/* The call is the shop's own traffic: the shop's teal, beside Permguard's symbol. */
+.code-group-call .code-group-label svg { color: #0d9488; stroke-width: 2.5; }
 .code-choices { display: inline-flex; flex-wrap: wrap; gap: 2px; }
 .code-choices button { padding: 5px 10px; border: 0; border-radius: 6px; background: transparent; font: inherit; font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer; white-space: nowrap; }
 .code-choices button:hover { color: var(--text); }
