@@ -10,7 +10,7 @@ version: "3"
 
 tasks:
   up:all:
-    desc: Start SPIRE, Permguard, the shop BFF, the orders API and the decision pipeline, and wait until they are ready
+    desc: Start SPIRE, Permguard, the shop BFF, the orders API anneld the decision pipeline, and wait until they are ready
     cmds:
       - docker compose up -d --build --wait --remove-orphans
       - docker compose ps -a --format 'table {{"{{"}}.Service{{"}}"}}\t{{"{{"}}.State{{"}}"}}\t{{"{{"}}.Status{{"}}"}}'
