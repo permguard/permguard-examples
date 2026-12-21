@@ -22,7 +22,8 @@
 #   shop-bff           the backend for frontend: serves the UI, calls the API with its SVID
 #   decision-pipeline  reads the decision log, detects, reports in ODL, feeds the UI's second page
 #
-# `task up` starts it, `task down` removes every container, volume and locally built image.
+# `task up:all` starts it, `task down` removes every container, volume and locally built image.
+# `task up:admin` runs the same workloads on Permguard Admin's lab instead: docker-compose.admin.yml.
 # Versions and host ports are overridable from the environment.
 
 name: permguard-spiffe
@@ -154,6 +155,12 @@ services:
     volumes:
       - spire-agent-socket:/run/spire/sockets:ro
       - permguard-shared:/run/permguard:ro
+    # Ready once Permguard has answered the API's own readiness question.
+    healthcheck:
+      test: ["CMD", "test", "-f", "/tmp/ready"]
+      interval: 2s
+      timeout: 3s
+      retries: 150
     depends_on:
       spire-agent: { condition: service_healthy }
       permguard-setup: { condition: service_completed_successfully }
@@ -172,21 +179,21 @@ services:
       # The BFF asks Permguard too, in its own ledger, before it calls the API.
       PERMGUARD_DATA_URL: http://permguard:7443
       PERMGUARD_LEDGER: shop-bff
+      # The policies as `permguard-setup` published them, for the UI to show beside each decision.
+      POLICIES_DIR: /run/permguard/policies
     volumes:
       - spire-agent-socket:/run/spire/sockets:ro
       - permguard-shared:/run/permguard:ro
-      # The policies, for the UI to show beside each decision.
-      - ./permguard/policies:/opt/policies:ro
     ports:
       - "127.0.0.1:${APP_PORT:-18000}:8000"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz', timeout=2)"]
       interval: 2s
       timeout: 3s
-      retries: 60
+      retries: 150
     depends_on:
       permguard-setup: { condition: service_completed_successfully }
-      orders-api: { condition: service_started }
+      orders-api: { condition: service_healthy }
       decision-pipeline: { condition: service_started }
 
   decision-pipeline:

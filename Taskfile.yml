@@ -13,9 +13,14 @@ includes:
 
 tasks:
   up-permguard-spiffe:
-    desc: Start the Permguard and SPIFFE example
+    desc: Start the Permguard and SPIFFE example, with a SPIRE and a Permguard of its own
     cmds:
-      - task: permguard-spiffe:up
+      - task: permguard-spiffe:up:all
+
+  up-permguard-spiffe-admin:
+    desc: Start the Permguard and SPIFFE example on Permguard Admin's lab, a cluster with SPIFFE
+    cmds:
+      - task: permguard-spiffe:up:admin
 
   down-permguard-spiffe:
     desc: Remove everything the Permguard and SPIFFE example created

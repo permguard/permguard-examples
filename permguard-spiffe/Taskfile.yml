@@ -2,26 +2,34 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # Permguard and SPIFFE: the shop BFF, the orders API, their UI and a decision pipeline. See README.md.
-# The Makefile beside this file has the same targets, for those without Task.
+# Two ways to run it: `up:all` with a SPIRE and a Permguard of its own, `up:admin` on the cluster with
+# SPIFFE of Permguard Admin's lab. The Makefile beside this file has the same targets, for those
+# without Task.
 
 version: "3"
 
 tasks:
-  up:
+  up:all:
     desc: Start SPIRE, Permguard, the shop BFF, the orders API and the decision pipeline, and wait until they are ready
     cmds:
-      - docker compose up -d --build --wait
+      - docker compose up -d --build --wait --remove-orphans
       - docker compose ps -a --format 'table {{"{{"}}.Service{{"}}"}}\t{{"{{"}}.State{{"}}"}}\t{{"{{"}}.Status{{"}}"}}'
       - echo
       - echo "Open http://127.0.0.1:${APP_PORT:-18000}"
 
+  up:admin:
+    desc: Start the shop BFF, the orders API and the decision pipeline on Permguard Admin's lab, a cluster with SPIFFE
+    cmds:
+      - ./scripts/up-admin.sh
+
   down:
-    desc: Remove every container, volume and locally built image of the example
+    desc: Remove every container, volume and locally built image of the example, in either mode; never the lab
     cmds:
       - docker compose down --volumes --remove-orphans
-      - docker image rm --force permguard-spiffe/bootstrap:local permguard-spiffe/services:local
+      - docker volume rm --force permguard-spiffe-lab-trust
+      - docker image rm --force permguard-spiffe/bootstrap:local permguard-spiffe/bootstrap-admin:local permguard-spiffe/services:local
 
   logs:
-    desc: Follow the logs of every service
+    desc: Follow the logs of every service of the mode running
     cmds:
-      - docker compose logs --follow
+      - ./scripts/compose.sh logs --follow

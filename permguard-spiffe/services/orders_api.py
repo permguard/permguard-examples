@@ -25,14 +25,19 @@ import signal
 import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
-from permguard_client import PROFILES, TOKEN_NOTE, ask, claims_of, question, route_of
+from permguard_client import PROFILES, TOKEN_NOTE, ask, claims_of, question, route_of, wait_until_served
 from spiffe_tls import Workload, peer_spiffe_id
 
 log = logging.getLogger("orders-api")
 
 PORT = int(os.environ.get("PORT", "8443"))
 LEDGER = os.environ.get("PERMGUARD_LEDGER", "orders-api")
+# The one workload the API's policies admit, which its readiness question names as the caller.
+BFF_SPIFFE_ID = os.environ.get("SHOP_BFF_SPIFFE_ID", "spiffe://acme-shop.com/shop-bff")
+# Written once Permguard serves the ledger: the container's health check.
+READY = Path("/tmp/ready")
 
 # ---------------------------------------------------------------------------------------------
 # The shop's data: in memory, as an example's is.
@@ -186,6 +191,10 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
     workload = Workload()
     log.info("serving as %s", workload.spiffe_id)
+    # Ready once Permguard answers this service's own question, asked as the BFF's calls are.
+    wait_until_served(LEDGER, BFF_SPIFFE_ID)
+    READY.write_text("ready\n")
+    log.info("Permguard serves %s", LEDGER)
 
     server = ThreadingHTTPServer(("0.0.0.0", PORT), make_handler(workload))
     context = workload.server_context()

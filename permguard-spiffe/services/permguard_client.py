@@ -9,6 +9,13 @@ Both services ask the same Data Plane, each in its own ledger of the zone `shop`
     orders-api   asked by the API for every call it serves: may this user call this route, from
                  the workload that called it?
 
+They ask with the Permguard Python SDK, in one of two ways the example runs in:
+
+    task up:all     the example's own all-in-one, plain HTTP, its development grants: no credential
+    task up:admin   the cluster of Permguard Admin's lab: the Data Plane's identifier names the
+                    destination, and the service's own SVID, from the Workload API, gets the token
+                    the SDK proves on every call
+
 !! The JWT is NOT validated here, on purpose: this is an example. Its claims are read as they are.
 !! In production each service validates the token with the identity provider before using any
 !! claim: its signature against the IdP's published keys (JWKS), its issuer, its audience and its
@@ -18,15 +25,22 @@ Both services ask the same Data Plane, each in its own ledger of the zone `shop`
 from __future__ import annotations
 
 import base64
+import dataclasses
 import json
 import os
 import re
+import threading
 import time
 from pathlib import Path
-from urllib.error import URLError
-from urllib.request import Request, urlopen
+
+from permguard import Action, Client, Credentials, Entity, EvaluateRequest, Refusal
 
 DATA_PLANE_URL = os.environ.get("PERMGUARD_DATA_URL", "http://permguard:7443")
+# The Data Plane's identifier: set, the service asks with the credential the environment names,
+# its SVID (`SPIFFE_ENDPOINT_SOCKET`), at the Authority Plane `PERMGUARD_PLATFORM_ENDPOINT` names.
+DATA_PLANE = os.environ.get("PERMGUARD_DATA_PLANE") or None
+# The authority the Data Plane's TLS certificate is checked under; none for plain HTTP.
+CA_FILE = os.environ.get("PERMGUARD_CA_FILE") or None
 ZONE = os.environ.get("PERMGUARD_ZONE", "shop")
 POLICY_MAP = Path(os.environ.get("PERMGUARD_POLICY_MAP", "/run/permguard/policies.json"))
 
@@ -117,23 +131,78 @@ class PolicyNames:
 policy_names = PolicyNames(POLICY_MAP)
 
 
+class DataPlane:
+    """One SDK client for the service's life, made at its first question: with a credential it holds
+    the token and renews it before it expires. One question at a time goes through it."""
+
+    def __init__(self) -> None:
+        self.lock = threading.Lock()
+        self.client: Client | None = None
+
+    def evaluate(self, request: EvaluateRequest):
+        with self.lock:
+            if self.client is None:
+                credentials = Credentials.from_env() if DATA_PLANE else None
+                self.client = Client(DATA_PLANE_URL, resource=DATA_PLANE, credentials=credentials, ca_file=CA_FILE)
+            return self.client.evaluate(request)
+
+
+data_plane = DataPlane()
+
+
+def evaluate_request(body: dict) -> EvaluateRequest:
+    """The question as the SDK takes it."""
+
+    def entity(value: dict) -> Entity:
+        return Entity(type=value["type"], id=value["id"], properties=value.get("properties") or {})
+
+    return EvaluateRequest(
+        zone=body["zone"],
+        ledger=body["ledger"],
+        profile=body.get("profile"),
+        subject=entity(body["subject"]),
+        resource=entity(body["resource"]),
+        action=Action(name=body["action"]["name"], properties=body["action"].get("properties") or {}),
+        context=body.get("context"),
+    )
+
+
+def wait_until_served(ledger: str, caller: str, within: float = 300) -> None:
+    """Asks the service's own ledger one readiness question, with the service's own credential,
+    until the Data Plane permits it: its token obtained, the ledger mirrored and served. It is
+    recorded like any other decision: each log starts with it. Raises when it never is."""
+    probe = {
+        "zone": ZONE,
+        "ledger": ledger,
+        "subject": {"type": "User", "id": "readiness-check", "properties": {"roles": ["customer"]}},
+        "action": {"name": "GET"},
+        "resource": {"type": "Route", "id": "/api/products"},
+        "context": {"caller": caller},
+    }
+    deadline = time.monotonic() + within
+    while True:
+        answer = ask(probe)
+        if answer["decision"] == "permit":
+            return
+        if time.monotonic() > deadline:
+            raise RuntimeError(f"Permguard never served {ZONE}/{ledger}: {answer.get('reason') or answer['decision']}")
+        time.sleep(2)
+
+
 def ask(request_body: dict) -> dict:
     """Asks the Data Plane. Any failure is a refusal: the caller fails closed."""
-    request = Request(
-        f"{DATA_PLANE_URL}/access/v1/evaluation",
-        data=json.dumps(request_body).encode(),
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
     started = time.perf_counter()
     try:
-        with urlopen(request, timeout=5) as response:
-            answer = json.load(response)
-    except (URLError, OSError, ValueError) as error:
+        response = data_plane.evaluate(evaluate_request(request_body))
+    except Refusal as refusal:
+        reason = f"Permguard refused the question: {refusal.error_class}/{refusal.code}: {refusal.message}"
+        return {"decision": "error", "reason": reason, "permguard_request": request_body}
+    except Exception as error:  # noqa: BLE001 - whatever it is, the service fails closed
         return {"decision": "error", "reason": f"Permguard did not answer: {error}", "permguard_request": request_body}
+    answer = dataclasses.asdict(response)
     context = answer.get("context") or {}
     return {
-        "decision": "permit" if answer.get("decision") is True else "deny",
+        "decision": "permit" if response.decision is True else "deny",
         "decision_id": context.get("id"),
         "policies": policy_names(context.get("policies") or []),
         "reason": (context.get("reason_user") or {}).get("message", ""),

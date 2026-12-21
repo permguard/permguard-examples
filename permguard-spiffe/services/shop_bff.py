@@ -34,7 +34,7 @@ from pathlib import Path
 from urllib.error import URLError
 from urllib.request import urlopen
 
-from permguard_client import PROFILES, TOKEN_NOTE, ask, claims_of, question, route_of
+from permguard_client import PROFILES, TOKEN_NOTE, ask, claims_of, question, route_of, wait_until_served
 from spiffe_tls import Workload, peer_spiffe_id
 
 log = logging.getLogger("shop-bff")
@@ -232,6 +232,9 @@ def main() -> None:
     mimetypes.add_type("text/javascript", ".js")
     workload = Workload()
     log.info("serving as %s", workload.spiffe_id)
+    # Ready once Permguard answers this service's own question, asked as the browser's calls are.
+    wait_until_served(LEDGER, "browser")
+    log.info("Permguard serves %s", LEDGER)
     server = ThreadingHTTPServer(("0.0.0.0", PORT), make_handler(workload))
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     log.info("listening on :%d", PORT)

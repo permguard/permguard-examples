@@ -17,7 +17,9 @@ set -euo pipefail
 
 workspace="${1:?the workspace to write the cases into}"
 ledger="${2:?the ledger: shop-bff or orders-api}"
-bff="spiffe://acme-shop.com/shop-bff"
+# The SPIFFE IDs the published policies name: the example's trust domain, or the lab's prefix.
+prefix="${SPIFFE_PREFIX:-spiffe://acme-shop.com/}"
+bff="${prefix}shop-bff"
 case "${ledger}" in
 shop-bff) caller=browser ;;
 orders-api) caller="${bff}" ;;
@@ -72,7 +74,7 @@ for profile in cedar rego default; do
     [ "${ledger}" = orders-api ] || continue
     n=$((n + 1))
     request "${workspace}/requests/case-${n}.json" "${profile}" carol '"admin"' GET /api/products \
-        "spiffe://acme-shop.com/somebody-else"
+        "${prefix}somebody-else"
     printf -- '- { name: "%s a workload that is not the shop BFF", request: ../requests/case-%d.json, expect: { decision: deny } }\n' \
         "${profile}" "${n}" >>"${cases}"
 done

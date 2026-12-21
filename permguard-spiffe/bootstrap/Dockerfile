@@ -25,7 +25,7 @@ RUN apk add --no-cache bash curl jq openssl \
 
 COPY --from=spire /opt/spire/bin/spire-server /usr/local/bin/spire-server
 COPY --from=permguard /usr/local/bin/permguard /usr/local/bin/permguard
-COPY --chmod=0755 spire.sh permguard-init.sh permguard.sh policy-matrix.sh /usr/local/bin/
+COPY --chmod=0755 spire.sh permguard-init.sh permguard.sh policy-matrix.sh lab.sh /usr/local/bin/
 
 # The CLI keeps its configuration under HOME. The SPIRE steps run as the SPIRE Server's user (1000),
 # the Permguard ones as the all-in-one's (65532): each owns the volumes it writes.

@@ -1,0 +1,164 @@
+# Copyright (c) 2022 Nitro Agility S.r.l.
+# SPDX-License-Identifier: Apache-2.0
+#
+# The same shop as docker-compose.yml, on Permguard Admin's lab instead of a SPIRE and a Permguard of
+# its own: the lab's cluster with SPIFFE decides, and the lab's SPIRE Server names the workloads.
+#
+#   browser ──► shop-bff ══ mTLS, SVIDs of permguard.lab ══► orders-api
+#                  │ its SVID's token                           │ its SVID's token
+#                  └──────────► lab-a, the lab's Data Plane ◄───┘
+#                                        │ decision logs of both ledgers
+#                decision-pipeline ◄── the lab's Control Plane, as lab-reader
+#
+#   shop-spire-agent   the example's own agent, joined to the lab's SPIRE Server with a join token
+#   permguard-setup    one-shot, as the lab's operator: proves the policies, publishes them on the
+#                      lab's Control Plane, gives each service `evaluator` on the zone at lab-a
+#   orders-api         as in docker-compose.yml, its SVID `…/application/orders-api`
+#   shop-bff           as in docker-compose.yml, its SVID `…/application/shop-bff`
+#   decision-pipeline  as in docker-compose.yml, reading the lab's decision log
+#
+# Started by `task up:admin`, which runs scripts/up-admin.sh: it reads the lab from `spiffe.json`,
+# asks the lab's SPIRE Server for the join token and the two registrations, and sets every `LAB_*`
+# value below. `task down` removes what the example made, never the lab.
+
+name: permguard-spiffe
+
+x-hardened: &hardened
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+# The lab's CA, the trust domain's bundle and the join token, which scripts/up-admin.sh wrote.
+x-lab-trust: &lab-trust
+  type: volume
+  source: lab-trust
+  target: /run/lab
+  read_only: true
+
+# Where the services find the lab's Data Plane, and how they ask it: with their own SVID, which the
+# Workload API gives, for a token of the Authority Plane the Platform Plane names.
+x-lab-data-plane: &lab-data-plane
+  PERMGUARD_DATA_URL: ${LAB_DATA_URL:-}
+  PERMGUARD_DATA_PLANE: ${LAB_DATA_PLANE:-}
+  PERMGUARD_PLATFORM_ENDPOINT: ${LAB_PLATFORM_URL:-}
+  PERMGUARD_CA_FILE: /run/lab/permguard/ca.pem
+  PERMGUARD_ZONE: ${PERMGUARD_ZONE:-shop}
+
+services:
+  # -----------------------------------------------------------------------------------------------
+  # SPIFFE: the example's agent, in the lab's trust domain
+  # -----------------------------------------------------------------------------------------------
+
+  shop-spire-agent:
+    image: ghcr.io/spiffe/spire-agent:${SPIRE_VERSION:-1.16.0}
+    command: ["-config", "/etc/spire/agent/agent.conf"]
+    volumes:
+      - ./spire/agent.admin.conf:/etc/spire/agent/agent.conf:ro
+      - *lab-trust
+      # The Workload API's socket, which the workloads mount.
+      - spire-agent-socket:/run/spire/sockets
+    networks: [lab]
+    healthcheck:
+      test: ["CMD", "/opt/spire/bin/spire-agent", "healthcheck", "-socketPath", "/run/spire/sockets/agent.sock"]
+      interval: 2s
+      timeout: 3s
+      retries: 60
+
+  # -----------------------------------------------------------------------------------------------
+  # Permguard: the lab's cluster
+  # -----------------------------------------------------------------------------------------------
+
+  permguard-setup:
+    <<: *hardened
+    build:
+      context: ./bootstrap
+      args:
+        SPIRE_VERSION: ${SPIRE_VERSION:-1.16.0}
+        # The CLI of the release the lab runs.
+        PERMGUARD_VERSION: ${LAB_PERMGUARD_VERSION:-0.1.40}
+    image: permguard-spiffe/bootstrap-admin:local
+    user: "65532:65532"
+    command: ["permguard.sh"]
+    environment:
+      PERMGUARD_MODE: admin
+      PERMGUARD_ZONE: ${PERMGUARD_ZONE:-shop}
+      PERMGUARD_CONTROL_PLANE: ${LAB_CONTROL_PLANE:-}
+      PERMGUARD_CONTROL_URL: ${LAB_CONTROL_URL:-}
+      PERMGUARD_CONTROL_IDENTITY: ${LAB_CONTROL_IDENTITY:-}
+      PERMGUARD_DATA_PLANE: ${LAB_DATA_PLANE:-}
+      PERMGUARD_PLATFORM: ${LAB_PLATFORM:-}
+      PERMGUARD_PLATFORM_URL: ${LAB_PLATFORM_URL:-}
+      PERMGUARD_CA_FILE: /run/lab/permguard/ca.pem
+      PERMGUARD_APPLICATION_PREFIX: ${LAB_APPLICATION_IDENTIFIERS:-}
+      SPIFFE_PREFIX: ${LAB_APPLICATION_PREFIX:-}
+      # The lab's operator, by the certificate Permguard Admin acts with: read only, and only here.
+      PERMGUARD_OPERATOR_CERT: /run/operator/client.pem
+      PERMGUARD_OPERATOR_KEY: /run/operator/client.key
+    volumes:
+      - permguard-shared:/run/permguard
+      - ./permguard/policies:/opt/policies:ro
+      - *lab-trust
+      - ${LAB_DIR:-/nonexistent}/tls/client.pem:/run/operator/client.pem:ro
+      - ${LAB_DIR:-/nonexistent}/tls/client.key:/run/operator/client.key:ro
+    networks: [lab]
+
+  # -----------------------------------------------------------------------------------------------
+  # The workloads: docker-compose.yml's, on the lab
+  # -----------------------------------------------------------------------------------------------
+
+  orders-api:
+    extends: { file: docker-compose.yml, service: orders-api }
+    pid: "service:shop-spire-agent"
+    environment:
+      <<: *lab-data-plane
+      PERMGUARD_LEDGER: orders-api
+      SHOP_BFF_SPIFFE_ID: ${LAB_APPLICATION_PREFIX:-}shop-bff
+    volumes:
+      - *lab-trust
+    networks: [default, lab]
+    depends_on: !override
+      shop-spire-agent: { condition: service_healthy }
+      permguard-setup: { condition: service_completed_successfully }
+
+  shop-bff:
+    extends: { file: docker-compose.yml, service: shop-bff }
+    pid: "service:shop-spire-agent"
+    environment:
+      <<: *lab-data-plane
+      PERMGUARD_LEDGER: shop-bff
+      ORDERS_API_SPIFFE_ID: ${LAB_APPLICATION_PREFIX:-}orders-api
+    volumes:
+      - *lab-trust
+    networks: [default, lab]
+    depends_on: !override
+      permguard-setup: { condition: service_completed_successfully }
+      orders-api: { condition: service_healthy }
+      decision-pipeline: { condition: service_started }
+
+  decision-pipeline:
+    extends: { file: docker-compose.yml, service: decision-pipeline }
+    environment:
+      PERMGUARD_CONTROL_URL: ${LAB_CONTROL_URL:-}
+      PERMGUARD_CA_FILE: /run/lab/permguard/ca.pem
+      PERMGUARD_ZONE: ${PERMGUARD_ZONE:-shop}
+      # lab-reader's token, which Permguard Admin rewrites every 30 seconds: read for every page.
+      PERMGUARD_TOKEN_PASS: /run/lab-pass/governance.json
+    volumes:
+      - *lab-trust
+      # The lab's passes, a folder that holds no key: a file Admin replaces stays seen in a folder.
+      - ${LAB_PASSES:-/nonexistent}:/run/lab-pass:ro
+    networks: [default, lab]
+    depends_on: !override
+      permguard-setup: { condition: service_completed_successfully }
+
+networks:
+  # The lab's network: its SPIRE Server and its Planes, by the names spiffe.json gives.
+  lab:
+    external: true
+    name: ${LAB_NETWORK:-permguard-admin-lab}
+
+volumes:
+  spire-agent-socket:
+  permguard-shared:
+  lab-trust:
+    external: true
+    name: permguard-spiffe-lab-trust

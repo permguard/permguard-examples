@@ -28,6 +28,7 @@ import logging
 import os
 import secrets
 import signal
+import ssl
 import sys
 import threading
 import time
@@ -37,7 +38,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 from opentelemetry import trace
 from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
@@ -63,6 +64,31 @@ PRIVILEGED_ROUTES = {"DELETE /api/orders/{id}", "GET /api/reports/sales"}
 CURSOR_REFUSED = {"forged", "offset_invalid", "cursor_malformed"}
 REPEATED_DENIALS = 3
 REPEATED_WINDOW_SECONDS = 60
+
+# `task up:admin` reads the decision log of Permguard Admin's lab, over TLS under the lab's CA, with
+# the token of `lab-reader`, which reads and decides nothing: Admin rewrites it every 30 seconds in
+# `governance.json`, read again for every page. `task up:all` reads its own all-in-one in clear,
+# under its development grants.
+CA_FILE = os.environ.get("PERMGUARD_CA_FILE") or None
+TOKEN_PASS = os.environ.get("PERMGUARD_TOKEN_PASS") or None
+TLS = ssl.create_default_context(cafile=CA_FILE) if CA_FILE else None
+
+
+def control_request(url: str) -> Request:
+    """A request to the Control Plane, with the reader's token when a pass is named: never in clear."""
+    request = Request(url)
+    if TOKEN_PASS:
+        if not url.startswith("https://"):
+            raise RuntimeError(f"{CONTROL_URL} is not https: the token is not sent in clear")
+        try:
+            token = json.loads(Path(TOKEN_PASS).read_text()).get("token")
+        except (OSError, ValueError) as error:
+            raise RuntimeError(f"the token pass {TOKEN_PASS} does not read: {error}") from error
+        if not token:
+            raise RuntimeError(f"the token pass {TOKEN_PASS} holds no token: is the lab running?")
+        request.add_header("Authorization", f"Bearer {token}")
+    return request
+
 
 def stream_of(ledger: str) -> str:
     return f"decisions/{ZONE}/{ledger}"
@@ -218,7 +244,7 @@ class Pipeline:
             query["from"] = self.cursors[ledger]
         url = f"{CONTROL_URL}/decisions/v1/zones/{quote(ZONE)}/ledgers/{quote(ledger)}/records?{urlencode(query)}"
         try:
-            with urlopen(url, timeout=10) as response:
+            with urlopen(control_request(url), timeout=10, context=TLS) as response:
                 page = json.load(response)
         except HTTPError as error:
             body = {}
