@@ -81,9 +81,18 @@ def control_request(url: str) -> Request:
         if not url.startswith("https://"):
             raise RuntimeError(f"{CONTROL_URL} is not https: the token is not sent in clear")
         try:
-            token = json.loads(Path(TOKEN_PASS).read_text()).get("token")
+            held = json.loads(Path(TOKEN_PASS).read_text())
         except (OSError, ValueError) as error:
             raise RuntimeError(f"the token pass {TOKEN_PASS} does not read: {error}") from error
+        # A lab whose Planes demand a client certificate hands no token: one bound to a certificate
+        # is useless without it, and reading the decision log with one needs a client the Python
+        # SDK does not have yet. The shop still decides and records; only this page waits.
+        if held.get("mtls"):
+            raise RuntimeError(
+                "the lab demands mTLS: reading its decision log needs a client certificate, which this "
+                "pipeline cannot show yet; the shop still decides, and its decisions are recorded"
+            )
+        token = held.get("token")
         if not token:
             raise RuntimeError(f"the token pass {TOKEN_PASS} holds no token: is the lab running?")
         request.add_header("Authorization", f"Bearer {token}")

@@ -34,7 +34,7 @@ from pathlib import Path
 from urllib.error import URLError
 from urllib.request import urlopen
 
-from permguard_client import PROFILES, TOKEN_NOTE, ask, claims_of, question, route_of, wait_until_served
+from permguard_client import PROFILES, TOKEN_NOTE, TRANSPORT, ask, claims_of, question, route_of, wait_until_served
 from spiffe_tls import Workload, peer_spiffe_id
 
 log = logging.getLogger("shop-bff")
@@ -122,7 +122,8 @@ def make_handler(workload: Workload) -> type[BaseHTTPRequestHandler]:
             path = self.path.split("?", 1)[0]
             if path == "/bff/identity":
                 self.json(200, {"spiffe_id": workload.spiffe_id, "trust_domain": workload.trust_domain,
-                                "svid_expires_at": workload.expires_at, "api_spiffe_id": API_SPIFFE_ID})
+                                "svid_expires_at": workload.expires_at, "api_spiffe_id": API_SPIFFE_ID,
+                                "permguard_transport": TRANSPORT})
             elif path == "/bff/decision-logs":
                 self.decision_logs()
             elif path == "/bff/policies":

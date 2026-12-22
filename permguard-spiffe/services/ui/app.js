@@ -1227,6 +1227,17 @@ async function loadIdentity() {
   // The path inside the trust domain: the sidebar names the domain, the tooltip the whole ID.
   showSpiffeId("#flow-bff-id", state.identity.spiffe_id);
   showSpiffeId("#flow-api-id", state.identity.api_spiffe_id);
+  showTransport(state.identity.permguard_transport);
+}
+
+// The link to Permguard says how the services reach it: secure as the BFF's call to the API is when
+// the lab demands the SVID on the connection, and in words otherwise.
+const TRANSPORT_LABELS = { mtls: "flow.mtls", tls: "flow.asksTls", http: "flow.asks" };
+function showTransport(transport) {
+  const link = $("#flow-permguard-link");
+  link.classList.toggle("flow-link-secure", transport === "mtls");
+  link.querySelector("span").dataset.i18n = TRANSPORT_LABELS[transport] ?? "flow.asks";
+  applyLanguage();
 }
 
 document.addEventListener("DOMContentLoaded", async () => {

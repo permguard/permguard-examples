@@ -66,6 +66,13 @@ env)
     emit LAB_CONTROL_IDENTITY .permguard.control_plane.host_identity "Control Plane's Host identity"
     emit LAB_DATA_PLANE .permguard.data_plane.identifier "Data Plane"
     emit LAB_DATA_URL .permguard.data_plane.url "Data Plane's URL"
+    # Whether the lab's Planes demand a client certificate on every connection: a lab made before
+    # Permguard Admin said so demands none.
+    mtls="$(jq -r '.permguard.mtls // false' <<<"${lab}")"
+    case "${mtls}" in
+    true | false) printf 'LAB_MTLS=%s\n' "${mtls}" ;;
+    *) fail "spiffe.json's permguard.mtls is neither true nor false: ${mtls}" ;;
+    esac
     ;;
 trust)
     read -r token

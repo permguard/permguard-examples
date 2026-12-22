@@ -42,6 +42,9 @@ x-lab-data-plane: &lab-data-plane
   PERMGUARD_PLATFORM_ENDPOINT: ${LAB_PLATFORM_URL:-}
   PERMGUARD_CA_FILE: /run/lab/permguard/ca.pem
   PERMGUARD_ZONE: ${PERMGUARD_ZONE:-shop}
+  # Whether the lab's Planes demand a client certificate: the SDK shows the SVID on the connection
+  # when they do, by itself, and the page says which.
+  PERMGUARD_MTLS: ${LAB_MTLS:-false}
 
 services:
   # -----------------------------------------------------------------------------------------------
@@ -142,6 +145,7 @@ services:
       PERMGUARD_ZONE: ${PERMGUARD_ZONE:-shop}
       # lab-reader's token, which Permguard Admin rewrites every 30 seconds: read for every page.
       PERMGUARD_TOKEN_PASS: /run/lab-pass/governance.json
+      PERMGUARD_MTLS: ${LAB_MTLS:-false}
     volumes:
       - *lab-trust
       # The lab's passes, a folder that holds no key: a file Admin replaces stays seen in a folder.

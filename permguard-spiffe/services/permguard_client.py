@@ -42,6 +42,10 @@ DATA_PLANE = os.environ.get("PERMGUARD_DATA_PLANE") or None
 # The authority the Data Plane's TLS certificate is checked under; none for plain HTTP.
 CA_FILE = os.environ.get("PERMGUARD_CA_FILE") or None
 ZONE = os.environ.get("PERMGUARD_ZONE", "shop")
+# How the services reach the Data Plane, as the page says it: `mtls` when the lab demands a client
+# certificate, which the SDK answers with the SVID by itself; `tls` with the SVID's token and a DPoP
+# proof; `http` for `task up:all`'s own all-in-one, in clear.
+TRANSPORT = "mtls" if os.environ.get("PERMGUARD_MTLS") == "true" else ("tls" if DATA_PLANE else "http")
 POLICY_MAP = Path(os.environ.get("PERMGUARD_POLICY_MAP", "/run/permguard/policies.json"))
 
 # The engine the UI asks for, as a profile of the ledger: one partition, or both combined.
