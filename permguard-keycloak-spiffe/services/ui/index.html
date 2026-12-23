@@ -457,16 +457,18 @@
 
     .seg-btn.active .badge { background: var(--accent-soft); color: #d8b4fe; }
 
-    /* Debugger */
+    /* Debugger: full-height equal columns everywhere */
     .debugger {
+      flex: 1;
+      min-height: 0;
       display: grid;
       grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
       gap: 16px;
       align-items: stretch;
     }
 
-    .left-col { display: flex; flex-direction: column; min-height: 0; }
-    .left-col .panel { flex: 1; display: flex; flex-direction: column; }
+    .left-col { display: flex; flex-direction: column; min-height: 0; height: 100%; }
+    .left-col .panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 
     .col-heading {
       font-size: 12.5px;
@@ -524,8 +526,9 @@
       font-size: 13px;
       line-height: 1.68;
       word-break: break-all;
-      min-height: 220px;
+      min-height: 0;
       flex: 1;
+      overflow-y: auto;
       user-select: all;
     }
 
@@ -561,7 +564,10 @@
     .status-row.warn { color: var(--amber); }
     .status-row.muted { color: var(--text-muted); }
 
-    .right-stack { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+    .right-stack { display: flex; flex-direction: column; gap: 14px; min-height: 0; height: 100%; }
+    .right-header-box { flex-shrink: 0; display: flex; flex-direction: column; }
+    .right-payload-box { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+    .right-payload-box .panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 
     .sub-tabs { display: inline-flex; gap: 4px; }
     .sub-tab {
@@ -584,18 +590,22 @@
       width: 100%;
       background: var(--bg-code);
       position: relative;
+      min-height: 0;
     }
 
-    .monaco-host.h-sm { height: 150px; }
-    .monaco-host.h-md { height: 340px; }
-    .monaco-host.h-lg { height: 380px; }
-    .monaco-host.h-diff { flex: 1; min-height: 420px; }
+    .monaco-host.h-sm { height: 140px; flex-shrink: 0; }
+    .monaco-host.h-md { flex: 1; min-height: 180px; }
+    .monaco-host.h-lg { flex: 1; min-height: 220px; }
+    .monaco-host.h-diff { flex: 1; min-height: 360px; }
 
     .claims-wrap {
-      max-height: 360px;
+      flex: 1;
+      min-height: 0;
       overflow-y: auto;
       background: var(--bg-code);
     }
+
+    .right-header-box .claims-wrap { max-height: 140px; }
 
     .claims-table {
       width: 100%;
@@ -620,22 +630,26 @@
       color: #e9d5ff;
     }
 
-    /* Config Grid (2x2 aligned rows) */
+    /* Config Grid (2x2 aligned rows, filling viewport height) */
     .config-grid {
+      flex: 1;
+      min-height: 0;
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-rows: auto minmax(220px, 1fr);
       gap: 16px;
       align-items: stretch;
-      padding-bottom: 12px;
     }
 
     .config-grid > .panel {
       display: flex;
       flex-direction: column;
+      min-height: 0;
     }
 
     .config-grid > .panel .monaco-host {
       flex: 1;
+      min-height: 0;
     }
 
     .kv-list { width: 100%; border-collapse: collapse; font-size: 12.5px; background: var(--bg-elev); }
@@ -730,8 +744,8 @@
     .drawer-body {
       flex: 1;
       min-height: 0;
-      overflow-y: auto;
-      padding: 18px 20px 24px;
+      overflow: hidden;
+      padding: 16px 20px 20px;
       display: flex;
       flex-direction: column;
       gap: 14px;
@@ -847,6 +861,7 @@
           </div>
         </div>
         <div class="actions">
+          <button class="btn" id="btn-refresh-svid" type="button">Refresh SVID</button>
           <button class="btn btn-primary" id="btn-send-request" type="button">
             <span id="btn-send-label">Send Request</span>
           </button>
@@ -904,7 +919,7 @@
     </div>
 
     <!-- TAB 1: LIVE SVID -->
-    <section class="view scrollable active" id="view-svid">
+    <section class="view active" id="view-svid">
       <div class="debugger">
         <div class="left-col">
           <h2 class="col-heading">
@@ -929,7 +944,7 @@
         </div>
 
         <div class="right-stack">
-          <div>
+          <div class="right-header-box">
             <h2 class="col-heading"><span>Decoded Header</span></h2>
             <div class="panel">
               <div class="panel-bar">
@@ -944,7 +959,7 @@
             </div>
           </div>
 
-          <div>
+          <div class="right-payload-box">
             <h2 class="col-heading"><span>Decoded Payload</span></h2>
             <div class="panel">
               <div class="panel-bar">
@@ -969,8 +984,9 @@
           Click a row to inspect its snapshot in the right drawer (starts at <strong>SPIFFE SVID</strong>). Check <strong>2 rows</strong> to diff them side-by-side.
         </span>
         <div class="actions">
+          <button class="btn" id="btn-clear-selection" type="button" style="display:none;">Clear selection</button>
           <button class="btn" id="btn-compare" type="button" disabled>Compare (0/2)</button>
-          <button class="icon-btn" id="btn-clear-tx" type="button" style="display:none;">Clear history</button>
+          <button class="btn" id="btn-clear-tx" type="button" style="display:none;">Clear history</button>
         </div>
       </div>
 
@@ -1002,12 +1018,12 @@
     </section>
 
     <!-- TAB 3: CONFIGURATIONS -->
-    <section class="view scrollable" id="view-config">
+    <section class="view" id="view-config">
       <div class="tx-toolbar">
         <span style="font-size:12.5px;color:var(--text-muted);">
           Live cryptographic trust configuration fetched from <strong>Keycloak JWKS / OIDC Discovery</strong> and the <strong>SPIRE Trust Bundle</strong>.
         </span>
-        <button class="icon-btn" id="btn-refresh-config" type="button">Refresh</button>
+        <button class="btn" id="btn-refresh-config" type="button">Refresh</button>
       </div>
 
       <div class="config-grid">
@@ -1080,12 +1096,15 @@
           <button class="seg-btn" type="button" role="tab" disabled title="Permguard Data Plane coming soon">
             4 · Permguard Result <span class="badge">soon</span>
           </button>
+          <button class="seg-btn" id="snap-tab-trust" type="button" role="tab">
+            Trust Snapshot <span class="badge">JWKS / Bundle</span>
+          </button>
         </div>
         <span class="mono-dim" id="snap-ttl-label"></span>
       </div>
 
       <div class="drawer-body">
-        <div class="debugger">
+        <div class="debugger" id="snap-debugger-view">
           <div class="left-col">
             <h2 class="col-heading"><span>Encoded Token</span></h2>
             <div class="panel">
@@ -1104,7 +1123,7 @@
           </div>
 
           <div class="right-stack">
-            <div>
+            <div class="right-header-box">
               <h2 class="col-heading"><span>Decoded Header</span></h2>
               <div class="panel">
                 <div class="panel-bar">
@@ -1119,7 +1138,7 @@
               </div>
             </div>
 
-            <div>
+            <div class="right-payload-box">
               <h2 class="col-heading"><span>Decoded Payload</span></h2>
               <div class="panel">
                 <div class="panel-bar">
@@ -1133,6 +1152,21 @@
                 <div id="snap-payload-claims-wrap" class="claims-wrap" style="display:none;"></div>
               </div>
             </div>
+          </div>
+        </div>
+
+        <!-- Trust Snapshot view inside Request Drawer (SPIFFE Bundle / Keycloak JWKS / OIDC Discovery) -->
+        <div id="snap-trust-view" style="display:none;flex:1;min-height:0;flex-direction:column;">
+          <div class="panel" style="flex:1;min-height:0;display:flex;flex-direction:column;">
+            <div class="panel-bar">
+              <div class="sub-tabs" data-scope="snap-trust" data-target="doc">
+                <button class="sub-tab active" data-mode="spiffe_bundle" type="button">SPIFFE Trust Bundle</button>
+                <button class="sub-tab" data-mode="keycloak_jwks" type="button">Keycloak JWKS</button>
+                <button class="sub-tab" data-mode="keycloak_discovery" type="button">OIDC Discovery</button>
+              </div>
+              <button class="icon-btn" id="snap-copy-trust" type="button">Copy JSON</button>
+            </div>
+            <div id="snap-trust-json-wrap" class="monaco-host" style="flex:1;min-height:0;"></div>
           </div>
         </div>
       </div>
@@ -1151,9 +1185,24 @@
 
       <div class="drawer-bar">
         <div class="segmented" role="tablist">
-          <button class="seg-btn active" id="diff-tab-svid" type="button" role="tab">1 · SPIFFE SVID</button>
-          <button class="seg-btn" id="diff-tab-kc" type="button" role="tab">2 · Keycloak JWT</button>
-          <button class="seg-btn" id="diff-tab-full" type="button" role="tab">Full Snapshot</button>
+          <button class="seg-btn active" id="diff-tab-svid" type="button" role="tab">
+            1 · SPIFFE SVID <span class="badge">snapshot</span>
+          </button>
+          <button class="seg-btn" id="diff-tab-kc" type="button" role="tab">
+            2 · Keycloak JWT <span class="badge">issued</span>
+          </button>
+          <button class="seg-btn" type="button" role="tab" disabled title="Permguard Authority Plane coming soon">
+            3 · Permguard JWT <span class="badge">soon</span>
+          </button>
+          <button class="seg-btn" type="button" role="tab" disabled title="Permguard Data Plane coming soon">
+            4 · Permguard Result <span class="badge">soon</span>
+          </button>
+          <button class="seg-btn" id="diff-tab-trust" type="button" role="tab">
+            Trust Snapshot <span class="badge">JWKS / Bundle</span>
+          </button>
+          <button class="seg-btn" id="diff-tab-full" type="button" role="tab">
+            Full
+          </button>
         </div>
         <div class="segmented" role="tablist">
           <button class="seg-btn active" id="diff-mode-side" type="button">Side by side</button>
@@ -1167,6 +1216,13 @@
           <div class="diff-label-card" id="diff-right-label">Modified</div>
         </div>
         <div class="panel" style="flex:1;min-height:0;display:flex;flex-direction:column;">
+          <div class="panel-bar" id="diff-trust-subbar" style="display:none;">
+            <div class="sub-tabs" data-scope="diff-trust" data-target="doc">
+              <button class="sub-tab active" data-mode="spiffe_bundle" type="button">SPIFFE Trust Bundle</button>
+              <button class="sub-tab" data-mode="keycloak_jwks" type="button">Keycloak JWKS</button>
+              <button class="sub-tab" data-mode="keycloak_discovery" type="button">OIDC Discovery</button>
+            </div>
+          </div>
           <div id="monaco-diff-host" class="monaco-host h-diff"></div>
         </div>
       </div>
@@ -1203,9 +1259,11 @@
       inspectedTxId: null,
       compareIds: [],
       snapStage: "svid", // always opens at SPIFFE SVID
+      snapTrustDoc: "spiffe_bundle",
       snapHeaderMode: "json",
       snapPayloadMode: "json",
       diffStage: "svid",
+      diffTrustDoc: "spiffe_bundle",
       diffSideBySide: true,
       configData: null,
       cfgKcMode: "jwks",
@@ -1441,6 +1499,7 @@
       cmpBtn.textContent = `Compare (${state.compareIds.length}/2)`;
       cmpBtn.disabled = state.compareIds.length !== 2;
       cmpBtn.classList.toggle("btn-primary", state.compareIds.length === 2);
+      $("btn-clear-selection").style.display = state.compareIds.length > 0 ? "inline-flex" : "none";
 
       const tbody = $("tx-tbody");
       if (!state.transactions.length) {
@@ -1513,6 +1572,18 @@
       $("drawer-meta-pill").textContent = `${tx.time} · ${tx.durationMs} ms`;
       $("snap-tab-svid").classList.toggle("active", state.snapStage === "svid");
       $("snap-tab-kc").classList.toggle("active", state.snapStage === "kc");
+      $("snap-tab-trust").classList.toggle("active", state.snapStage === "trust");
+
+      const isTrust = state.snapStage === "trust";
+      $("snap-debugger-view").style.display = isTrust ? "none" : "grid";
+      $("snap-trust-view").style.display = isTrust ? "flex" : "none";
+
+      if (isTrust) {
+        $("snap-ttl-label").textContent = "Captured at " + tx.time;
+        const doc = tx.trust_snapshot ? tx.trust_snapshot[state.snapTrustDoc] : null;
+        setJsonEditor("snap-trust-json-wrap", doc);
+        return;
+      }
 
       let headerObj, payloadObj;
       if (state.snapStage === "kc") {
@@ -1574,9 +1645,11 @@
     function extractStageObj(tx, stage) {
       if (stage === "svid") return { header: tx.svid.header, payload: tx.svid.payload };
       if (stage === "kc") return { header: tx.keycloak.header, payload: tx.keycloak.payload };
+      if (stage === "trust") return tx.trust_snapshot ? (tx.trust_snapshot[state.diffTrustDoc] || {}) : {};
       return {
         spiffe_svid: { header: tx.svid.header, payload: tx.svid.payload },
         keycloak_jwt: { header: tx.keycloak.header, payload: tx.keycloak.payload },
+        trust_snapshot: tx.trust_snapshot || {},
       };
     }
 
@@ -1592,7 +1665,9 @@
 
       $("diff-tab-svid").classList.toggle("active", state.diffStage === "svid");
       $("diff-tab-kc").classList.toggle("active", state.diffStage === "kc");
+      $("diff-tab-trust").classList.toggle("active", state.diffStage === "trust");
       $("diff-tab-full").classList.toggle("active", state.diffStage === "full");
+      $("diff-trust-subbar").style.display = state.diffStage === "trust" ? "flex" : "none";
       $("diff-mode-side").classList.toggle("active", state.diffSideBySide);
       $("diff-mode-inline").classList.toggle("active", !state.diffSideBySide);
 
@@ -1674,22 +1749,36 @@
       } catch (_) {}
     }
 
-    async function pollSvid() {
+    async function pollSvid(manual = false) {
+      const btn = $("btn-refresh-svid");
+      if (manual && btn) {
+        btn.disabled = true;
+        btn.textContent = "Refreshing…";
+      }
       try {
         const res = await fetch("/api/svid");
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
         const prevToken = state.liveSvid ? state.liveSvid.token : null;
+        const rotated = Boolean(prevToken && prevToken !== data.token);
         state.liveSvid = data;
         $("status-dot").classList.remove("err");
         $("status-text").textContent = "SPIRE SVID active";
-        if (prevToken && prevToken !== data.token) flashRotated();
+        if (rotated) flashRotated();
         renderLiveSvid();
         updateCountdowns();
+        if (manual && btn) {
+          btn.textContent = rotated ? "Rotated ✓" : "Refreshed ✓";
+          setTimeout(() => { btn.textContent = "Refresh SVID"; btn.disabled = false; }, 1000);
+        }
       } catch (err) {
         $("status-dot").classList.add("err");
         $("status-text").textContent = "SPIRE unavailable";
         if (!state.liveSvid) showError(`Failed to fetch SPIFFE SVID from demo-api: ${err.message}`);
+        if (manual && btn) {
+          btn.textContent = "Refresh SVID";
+          btn.disabled = false;
+        }
       }
     }
 
@@ -1724,6 +1813,7 @@
           durationMs,
           svid: data.svid,
           keycloak: data.keycloak,
+          trust_snapshot: data.trust_snapshot || null,
         };
         state.transactions.unshift(tx);
         state.mainTab = "requests";
@@ -1757,8 +1847,13 @@
       render();
     });
 
+    $("btn-refresh-svid").addEventListener("click", () => pollSvid(true));
     $("btn-send-request").addEventListener("click", sendRequest);
     $("btn-refresh-config").addEventListener("click", loadConfig);
+    $("btn-clear-selection").addEventListener("click", () => {
+      state.compareIds = [];
+      renderRequestsTable();
+    });
     $("btn-compare").addEventListener("click", openCompareDrawer);
     $("btn-clear-tx").addEventListener("click", () => {
       state.transactions = [];
@@ -1775,16 +1870,25 @@
 
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
-        closeInspectDrawer();
-        closeCompareDrawer();
+        const inspectOpen = $("inspect-backdrop").classList.contains("open");
+        const compareOpen = $("compare-backdrop").classList.contains("open");
+        if (inspectOpen || compareOpen) {
+          closeInspectDrawer();
+          closeCompareDrawer();
+        } else if (state.mainTab === "requests" && state.compareIds.length > 0) {
+          state.compareIds = [];
+          renderRequestsTable();
+        }
       }
     });
 
     $("snap-tab-svid").addEventListener("click", () => { state.snapStage = "svid"; renderInspectDrawer(); });
     $("snap-tab-kc").addEventListener("click", () => { state.snapStage = "kc"; renderInspectDrawer(); });
+    $("snap-tab-trust").addEventListener("click", () => { state.snapStage = "trust"; renderInspectDrawer(); });
 
     $("diff-tab-svid").addEventListener("click", () => { state.diffStage = "svid"; renderCompareDrawer(); });
     $("diff-tab-kc").addEventListener("click", () => { state.diffStage = "kc"; renderCompareDrawer(); });
+    $("diff-tab-trust").addEventListener("click", () => { state.diffStage = "trust"; renderCompareDrawer(); });
     $("diff-tab-full").addEventListener("click", () => { state.diffStage = "full"; renderCompareDrawer(); });
     $("diff-mode-side").addEventListener("click", () => { state.diffSideBySide = true; renderCompareDrawer(); });
     $("diff-mode-inline").addEventListener("click", () => { state.diffSideBySide = false; renderCompareDrawer(); });
@@ -1799,10 +1903,13 @@
           if (scope === "live" && target === "payload") state.livePayloadMode = mode;
           if (scope === "snap" && target === "header") state.snapHeaderMode = mode;
           if (scope === "snap" && target === "payload") state.snapPayloadMode = mode;
+          if (scope === "snap-trust" && target === "doc") state.snapTrustDoc = mode;
+          if (scope === "diff-trust" && target === "doc") state.diffTrustDoc = mode;
           if (scope === "cfg" && target === "kc") state.cfgKcMode = mode;
           group.querySelectorAll(".sub-tab").forEach((b) => b.classList.toggle("active", b === btn));
           if (scope === "live") renderLiveSvid();
-          if (scope === "snap") renderInspectDrawer();
+          if (scope === "snap" || scope === "snap-trust") renderInspectDrawer();
+          if (scope === "diff-trust") renderCompareDrawer();
           if (scope === "cfg") renderConfig();
         });
       });
@@ -1823,6 +1930,11 @@
     $("snap-copy-payload").addEventListener("click", () => {
       const tx = findTx(state.inspectedTxId);
       if (tx) copyText(JSON.stringify(state.snapStage === "kc" ? tx.keycloak.payload : tx.svid.payload, null, 2), $("snap-copy-payload"));
+    });
+
+    $("snap-copy-trust").addEventListener("click", () => {
+      const tx = findTx(state.inspectedTxId);
+      if (tx && tx.trust_snapshot) copyText(JSON.stringify(tx.trust_snapshot[state.snapTrustDoc], null, 2), $("snap-copy-trust"));
     });
 
     $("cfg-copy-kc").addEventListener("click", () => {

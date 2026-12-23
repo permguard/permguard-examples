@@ -103,6 +103,11 @@ def exchange_svid_for_keycloak_jwt() -> dict:
     access_token = kc_data["access_token"]
     header, payload = decode_jwt_parts(access_token)
     verified, kid = verify_keycloak_jwt(access_token)
+    trust_snapshot = {
+        "spiffe_bundle": _fetch_json(SPIFFE_BUNDLE_URL),
+        "keycloak_jwks": _fetch_json(JWKS_ENDPOINT),
+        "keycloak_discovery": _fetch_json(WELL_KNOWN_ENDPOINT),
+    }
     return {
         "svid": svid,
         "keycloak": {
@@ -120,6 +125,7 @@ def exchange_svid_for_keycloak_jwt() -> dict:
             "signature_verified": verified,
             "jwks_kid": kid,
         },
+        "trust_snapshot": trust_snapshot,
     }
 
 
