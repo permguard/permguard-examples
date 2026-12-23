@@ -1,0 +1,1844 @@
+<!DOCTYPE html>
+<!-- Copyright (c) 2022 Nitro Agility S.r.l. -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Permguard · SPIFFE → Keycloak → Permguard</title>
+  <style>
+    :root {
+      --bg: #0c0c10;
+      --bg-elev: #131319;
+      --bg-code: #0e0e13;
+      --bg-hover: #191923;
+      --border: #252530;
+      --border-strong: #343444;
+      --text: #ececf1;
+      --text-muted: #9393a3;
+      --text-dim: #6b6b7b;
+      --accent: #a855f7;
+      --accent-hover: #9333ea;
+      --accent-soft: rgba(168, 85, 247, 0.14);
+      --green: #34d399;
+      --green-soft: rgba(52, 211, 153, 0.12);
+      --red: #f87171;
+      --red-soft: rgba(248, 113, 113, 0.12);
+      --amber: #fbbf24;
+      --jwt-header: #fb923c;
+      --jwt-payload: #a78bfa;
+      --jwt-sig: #22d3ee;
+      --json-key: #e2e8f0;
+      --json-str: #34d399;
+      --json-num: #60a5fa;
+      --json-bool: #fb923c;
+      --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      height: 100%;
+      margin: 0;
+      background:
+        radial-gradient(900px 420px at 15% -10%, rgba(168, 85, 247, 0.14), transparent 60%),
+        radial-gradient(700px 380px at 85% 0%, rgba(34, 211, 238, 0.08), transparent 55%),
+        var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      overflow: hidden;
+    }
+
+    a { color: #c084fc; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .shell {
+      max-width: 1420px;
+      height: 100vh;
+      margin: 0 auto;
+      padding: 18px 24px 20px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+
+    .brand { display: flex; align-items: center; gap: 12px; }
+
+    .brand-icon {
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .brand h1 { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+    .brand .subtitle { font-size: 12px; color: var(--text-muted); }
+
+    .topbar-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg-elev);
+      color: var(--text-muted);
+    }
+
+    .pill.mono { font-family: var(--mono); font-size: 11.5px; color: var(--text); }
+    .pill.flash {
+      border-color: rgba(52, 211, 153, 0.65);
+      color: #a7f3d0;
+      background: var(--green-soft);
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green);
+      flex-shrink: 0;
+    }
+
+    .dot.err { background: var(--red); box-shadow: 0 0 8px var(--red); }
+
+    /* Live Workload Card */
+    .flow-card {
+      margin-top: 14px;
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .flow-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .svid-meta { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; }
+    .meta-item { display: flex; flex-direction: column; gap: 1px; }
+    .meta-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-dim); font-weight: 600; }
+    .meta-value { font-family: var(--mono); font-size: 12.5px; color: var(--text); }
+
+    .actions { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      background: #1b1b24;
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 12.5px;
+      font-weight: 500;
+      padding: 7px 13px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
+    }
+
+    .btn:hover:not(:disabled) { background: #232330; border-color: #454558; }
+    .btn:active:not(:disabled) { transform: translateY(1px); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-primary {
+      background: linear-gradient(180deg, #a855f7, #9333ea);
+      border-color: #c084fc;
+      color: #fff;
+      font-weight: 600;
+      box-shadow: 0 4px 16px rgba(168, 85, 247, 0.28);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: linear-gradient(180deg, #b56bf8, #9e42f0);
+      border-color: #d8b4fe;
+    }
+
+    .steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+
+    .step {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 11px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--bg-code);
+      font-size: 12px;
+    }
+
+    .step.active { border-color: rgba(52, 211, 153, 0.42); background: rgba(52, 211, 153, 0.045); }
+    .step.soon { border-style: dashed; opacity: 0.58; }
+
+    .step-num {
+      width: 21px;
+      height: 21px;
+      border-radius: 6px;
+      display: grid;
+      place-items: center;
+      font-size: 11px;
+      font-weight: 700;
+      font-family: var(--mono);
+      background: #1f1f2b;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .step.active .step-num { background: var(--green-soft); color: var(--green); }
+    .step-title { font-weight: 600; color: var(--text); line-height: 1.25; }
+    .step-sub { font-size: 11px; color: var(--text-muted); }
+
+    .error-banner {
+      margin-top: 10px;
+      padding: 10px 14px;
+      border-radius: 9px;
+      border: 1px solid rgba(248, 113, 113, 0.4);
+      background: var(--red-soft);
+      color: #fecaca;
+      font-size: 12.5px;
+      display: none;
+      white-space: pre-wrap;
+      word-break: break-word;
+      flex-shrink: 0;
+    }
+
+    /* Primary Nav Tabs */
+    .main-tabs-bar {
+      margin-top: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+
+    .main-tabs { display: inline-flex; gap: 4px; }
+
+    .main-tab {
+      appearance: none;
+      border: none;
+      border-bottom: 2px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: var(--sans);
+      font-size: 13.5px;
+      font-weight: 600;
+      padding: 9px 15px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: -1px;
+      transition: color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .main-tab:hover { color: var(--text); }
+    .main-tab.active { color: #fff; border-bottom-color: var(--accent); }
+
+    .tab-badge {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: #1f1f2b;
+      color: var(--text-muted);
+    }
+
+    .main-tab.active .tab-badge { background: var(--accent-soft); color: #d8b4fe; }
+
+    /* Views fill remaining height */
+    .view {
+      display: none;
+      flex: 1;
+      min-height: 0;
+      padding-top: 14px;
+      overflow: hidden;
+    }
+
+    .view.active {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .view.scrollable {
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    /* Panels & Tables */
+    .panel {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .tx-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+
+    .tx-panel {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .tx-table-wrap {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+    }
+
+    .tx-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+
+    .tx-table thead th {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      text-align: left;
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-dim);
+      font-weight: 600;
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--border);
+      background: #16161e;
+      white-space: nowrap;
+    }
+
+    .tx-table td {
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+
+    .tx-table tbody tr {
+      cursor: pointer;
+      transition: background 0.12s ease;
+    }
+
+    .tx-table tbody tr:last-child td { border-bottom: none; }
+    .tx-table tbody tr:hover { background: var(--bg-hover); }
+    .tx-table tbody tr.selected {
+      background: rgba(168, 85, 247, 0.1);
+      box-shadow: inset 3px 0 0 var(--accent);
+    }
+
+    .tx-check {
+      width: 15px;
+      height: 15px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .tx-empty {
+      padding: 48px 20px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 13.5px;
+    }
+
+    .stage-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      border: 1px solid transparent;
+    }
+
+    .stage-pill.ok {
+      background: var(--green-soft);
+      border-color: rgba(52, 211, 153, 0.3);
+      color: #a7f3d0;
+    }
+
+    .stage-pill.err {
+      background: var(--red-soft);
+      border-color: rgba(248, 113, 113, 0.35);
+      color: #fecaca;
+    }
+
+    .stage-pill.disabled {
+      background: rgba(255, 255, 255, 0.03);
+      border-color: var(--border);
+      border-style: dashed;
+      color: var(--text-dim);
+    }
+
+    .mono-dim { font-family: var(--mono); font-size: 11.5px; color: var(--text-muted); }
+
+    /* Segmented Tabs */
+    .segmented {
+      display: inline-flex;
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 3px;
+      gap: 3px;
+      flex-wrap: wrap;
+    }
+
+    .seg-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: var(--sans);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 6px 11px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .seg-btn:hover:not(:disabled) { color: var(--text); }
+    .seg-btn.active { background: #262635; color: #fff; }
+    .seg-btn:disabled { opacity: 0.42; cursor: not-allowed; }
+
+    .badge {
+      font-size: 10px;
+      font-family: var(--mono);
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--text-muted);
+    }
+
+    .seg-btn.active .badge { background: var(--accent-soft); color: #d8b4fe; }
+
+    /* Debugger */
+    .debugger {
+      display: grid;
+      grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+      gap: 16px;
+      align-items: stretch;
+    }
+
+    .left-col { display: flex; flex-direction: column; min-height: 0; }
+    .left-col .panel { flex: 1; display: flex; flex-direction: column; }
+
+    .col-heading {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text);
+      margin: 0 0 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .panel-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 13px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.015);
+      flex-shrink: 0;
+    }
+
+    .panel-title {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-muted);
+      font-family: var(--mono);
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .icon-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text-muted);
+      font-family: var(--sans);
+      font-size: 11.5px;
+      padding: 4px 9px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .icon-btn:hover { color: var(--text); border-color: var(--border-strong); background: rgba(255, 255, 255, 0.04); }
+
+    .jwt-box {
+      padding: 16px 16px 18px;
+      background: var(--bg-code);
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 1.68;
+      word-break: break-all;
+      min-height: 220px;
+      flex: 1;
+      user-select: all;
+    }
+
+    .seg-header { color: var(--jwt-header); }
+    .seg-payload { color: var(--jwt-payload); }
+    .seg-sig { color: var(--jwt-sig); }
+    .seg-dot { color: var(--text-dim); font-weight: 700; }
+
+    .legend {
+      display: flex;
+      gap: 14px;
+      padding: 9px 14px;
+      border-top: 1px solid var(--border);
+      background: var(--bg-elev);
+      font-size: 11.5px;
+      color: var(--text-muted);
+      flex-wrap: wrap;
+    }
+
+    .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+    .swatch { width: 8px; height: 8px; border-radius: 2px; }
+
+    .status-list {
+      padding: 11px 14px 13px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12px;
+    }
+
+    .status-row { display: flex; align-items: center; gap: 8px; color: var(--green); }
+    .status-row.warn { color: var(--amber); }
+    .status-row.muted { color: var(--text-muted); }
+
+    .right-stack { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+
+    .sub-tabs { display: inline-flex; gap: 4px; }
+    .sub-tab {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: var(--sans);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 4px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .sub-tab:hover { color: var(--text); }
+    .sub-tab.active { background: #232331; border-color: var(--border-strong); color: #fff; }
+
+    /* Monaco Containers */
+    .monaco-host {
+      width: 100%;
+      background: var(--bg-code);
+      position: relative;
+    }
+
+    .monaco-host.h-sm { height: 150px; }
+    .monaco-host.h-md { height: 340px; }
+    .monaco-host.h-lg { height: 380px; }
+    .monaco-host.h-diff { flex: 1; min-height: 420px; }
+
+    .claims-wrap {
+      max-height: 360px;
+      overflow-y: auto;
+      background: var(--bg-code);
+    }
+
+    .claims-table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--bg-code);
+      font-size: 12.5px;
+    }
+
+    .claims-table td { padding: 8px 14px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    .claims-table tr:last-child td { border-bottom: none; }
+    .claim-key { font-family: var(--mono); color: #c4b5fd; white-space: nowrap; width: 140px; }
+    .claim-val { font-family: var(--mono); color: var(--text); word-break: break-all; }
+    .claim-desc { display: block; font-family: var(--sans); font-size: 11.5px; color: var(--text-muted); margin-top: 2px; }
+    .role-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+    .role-chip {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      border: 1px solid rgba(192, 132, 252, 0.35);
+      color: #e9d5ff;
+    }
+
+    /* Config Grid (2x2 aligned rows) */
+    .config-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      align-items: stretch;
+      padding-bottom: 12px;
+    }
+
+    .config-grid > .panel {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .config-grid > .panel .monaco-host {
+      flex: 1;
+    }
+
+    .kv-list { width: 100%; border-collapse: collapse; font-size: 12.5px; background: var(--bg-elev); }
+    .kv-list td { padding: 8px 14px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    .kv-list tr:last-child td { border-bottom: none; }
+    .kv-k { color: var(--text-dim); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600; white-space: nowrap; width: 140px; }
+    .kv-v { font-family: var(--mono); font-size: 12px; color: var(--text); word-break: break-all; }
+
+    /* Right-side Slide-over Modal Drawer */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(5, 5, 9, 0.68);
+      backdrop-filter: blur(4px);
+      display: none;
+      justify-content: flex-end;
+    }
+
+    .drawer-backdrop.open { display: flex; }
+
+    .drawer {
+      width: min(1040px, 94vw);
+      height: 100vh;
+      background: #101016;
+      border-left: 1px solid var(--border-strong);
+      box-shadow: -24px 0 60px rgba(0, 0, 0, 0.65);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      animation: slideIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .drawer.wide { width: min(1180px, 96vw); }
+
+    @keyframes slideIn {
+      from { transform: translateX(32px); opacity: 0.6; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+
+    .drawer-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 15px 20px;
+      border-bottom: 1px solid var(--border);
+      background: #14141c;
+      flex-shrink: 0;
+    }
+
+    .drawer-title {
+      font-size: 14.5px;
+      font-weight: 600;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .drawer-close {
+      appearance: none;
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: #1a1a24;
+      color: var(--text-muted);
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .drawer-close:hover { color: #fff; background: #252534; }
+
+    .drawer-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 20px;
+      border-bottom: 1px solid var(--border);
+      background: #121219;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+
+    .drawer-body {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 18px 20px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .drawer-body.diff-body {
+      overflow: hidden;
+      padding: 14px 20px 20px;
+    }
+
+    .diff-labels {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .diff-label-card {
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-elev);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .spinner {
+      width: 13px;
+      height: 13px;
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    pre.fallback-json {
+      margin: 0;
+      padding: 14px 16px;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.6;
+      color: var(--text);
+      overflow: auto;
+      height: 100%;
+    }
+
+    @media (max-width: 1024px) {
+      .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .config-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 900px) {
+      .debugger { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="24" height="33" viewBox="140 52 400 546" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M329.25 143.968L371.174 52.7256V582.88L333.999 597.967C333.999 597.967 329.25 272.39 329.25 143.968Z" fill="url(#pg_p0)"/>
+            <path d="M215.979 184.964L252.343 100.406L253.604 540.454L216.292 501.394C216.292 501.394 215.979 292.93 215.979 184.964Z" fill="url(#pg_p1)"/>
+            <path d="M334.05 583.981L333.668 537.793C333.636 416.615 333.668 295.437 333.381 174.259L333.604 174.705V134.768L308.779 123.821L308.874 124.012C290.892 116.184 272.305 108.706 252.381 100.4V144.983C252.349 271.189 252.274 413.2 252.624 539.406C254.27 541.341 258.047 544.557 258.907 545.288C262.312 548.312 265.812 551.062 269.249 553.99C279.911 562.996 291.369 571.206 302.954 578.97C309.002 583.012 315.144 586.894 321.382 590.617C322.464 591.254 334.018 597.141 334.05 598C333.922 591.604 334.368 591.237 334.05 583.981Z" fill="url(#pg_p2)"/>
+            <path d="M540 122.167V267.562C537.486 421.007 474.916 514.729 370.428 583.241L370.998 52C387.261 58.619 402.156 64.5697 416.956 70.7431C451.871 85.3494 486.721 100.083 521.636 114.562C527.747 117.108 533.889 119.653 540 122.167Z" fill="url(#pg_p3)"/>
+            <path d="M216.322 408.44C216.322 405.958 216.322 403.476 216.322 400.994C216.322 363.921 216.322 327.199 216.29 290.635C216.29 289.331 216.29 288.058 216.29 286.753C216.29 277.684 216.258 268.614 216.258 259.577C216.258 252.163 216.226 244.748 216.226 237.397C216.226 234.438 216.226 231.478 216.226 228.519C216.226 225.082 216.226 221.677 216.194 218.272L216.258 218.527L216.481 184.732L211.293 182.377C211.293 182.377 211.293 182.377 211.261 182.345C211.134 182.282 211.006 182.218 210.847 182.154L207.601 180.659V180.722C185.64 170.858 163.266 161.725 140 152.051V267.533C141.369 350.556 160.115 416.077 193.629 469.57C200.185 479.976 203.177 484.144 210.593 493.882C210.784 494.136 216.035 501.074 216.29 501.296C216.29 475.33 216.29 449.077 216.29 422.76C216.322 417.987 216.322 413.213 216.322 408.44Z" fill="url(#pg_p4)"/>
+            <defs>
+              <linearGradient id="pg_p0" x1="350.363" y1="52.7256" x2="350.363" y2="582.168" gradientUnits="userSpaceOnUse"><stop stop-color="#B94848"/><stop offset="1" stop-color="#851287"/></linearGradient>
+              <linearGradient id="pg_p1" x1="231.231" y1="100.403" x2="231.231" y2="545.509" gradientUnits="userSpaceOnUse"><stop stop-color="#B94848"/><stop offset="1" stop-color="#851287"/></linearGradient>
+              <linearGradient id="pg_p2" x1="293.2" y1="100.4" x2="424.405" y2="598.045" gradientUnits="userSpaceOnUse"><stop stop-color="#F25E79"/><stop offset="1" stop-color="#C52CF1"/></linearGradient>
+              <linearGradient id="pg_p3" x1="370.999" y1="-94.7427" x2="455.385" y2="583.218" gradientUnits="userSpaceOnUse"><stop stop-color="#F05C80"/><stop offset="1" stop-color="#CC34DF"/></linearGradient>
+              <linearGradient id="pg_p4" x1="-31.7638" y1="14.7384" x2="280.126" y2="636.213" gradientUnits="userSpaceOnUse"><stop stop-color="#FFD83E"/><stop offset="1" stop-color="#D038D7"/></linearGradient>
+            </defs>
+          </svg>
+        </div>
+        <div>
+          <h1>Permguard · SPIFFE → Keycloak → Permguard</h1>
+          <div class="subtitle">Zero-secret workload authentication with live SVID rotation, snapshot drawer &amp; Monaco diff</div>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <span class="pill" id="svid-status-pill"><span class="dot" id="status-dot"></span><span id="status-text">Loading SPIRE SVID…</span></span>
+        <a class="pill" id="kc-console-link" href="http://127.0.0.1:18080/admin/master/console/#/permguard-demo" target="_blank" rel="noopener">Keycloak Admin ↗</a>
+      </div>
+    </header>
+
+    <!-- Live Workload Card -->
+    <section class="flow-card">
+      <div class="flow-top">
+        <div class="svid-meta">
+          <div class="meta-item">
+            <span class="meta-label">Workload SPIFFE ID</span>
+            <span class="meta-value" id="meta-spiffe-id">—</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label">Trust Domain</span>
+            <span class="meta-value" id="meta-trust-domain">—</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label">Live SVID TTL</span>
+            <span class="meta-value" id="meta-svid-ttl">—</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label">X.509 Serial</span>
+            <span class="meta-value" id="meta-x509-serial">—</span>
+          </div>
+        </div>
+        <div class="actions">
+          <button class="btn btn-primary" id="btn-send-request" type="button">
+            <span id="btn-send-label">Send Request</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="steps">
+        <div class="step" id="step-1">
+          <span class="step-num">1</span>
+          <div>
+            <div class="step-title">SPIFFE SVID</div>
+            <div class="step-sub">SPIRE Workload API</div>
+          </div>
+        </div>
+        <div class="step" id="step-2">
+          <span class="step-num">2</span>
+          <div>
+            <div class="step-title">Keycloak JWT</div>
+            <div class="step-sub">Federated <code>jwt-spiffe</code></div>
+          </div>
+        </div>
+        <div class="step soon">
+          <span class="step-num">3</span>
+          <div>
+            <div class="step-title">Permguard JWT</div>
+            <div class="step-sub">Authority Plane · coming soon</div>
+          </div>
+        </div>
+        <div class="step soon">
+          <span class="step-num">4</span>
+          <div>
+            <div class="step-title">Permguard Decision</div>
+            <div class="step-sub">Data Plane PDP · coming soon</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="error-banner" id="error-banner"></div>
+
+    <!-- Primary Tabs -->
+    <div class="main-tabs-bar">
+      <div class="main-tabs" role="tablist">
+        <button class="main-tab active" id="nav-svid" type="button" role="tab">
+          SVID <span class="tab-badge">live</span>
+        </button>
+        <button class="main-tab" id="nav-requests" type="button" role="tab">
+          Requests <span class="tab-badge" id="nav-req-count">0</span>
+        </button>
+        <button class="main-tab" id="nav-config" type="button" role="tab">
+          Configurations
+        </button>
+      </div>
+      <span class="pill mono" id="live-sync-pill" style="margin-bottom:6px;">Auto-syncing SVID every 5s</span>
+    </div>
+
+    <!-- TAB 1: LIVE SVID -->
+    <section class="view scrollable active" id="view-svid">
+      <div class="debugger">
+        <div class="left-col">
+          <h2 class="col-heading">
+            <span>Current Encoded JWT-SVID</span>
+            <span id="live-ttl-label" style="font-size:12px;color:var(--text-muted);font-weight:400;"></span>
+          </h2>
+          <div class="panel">
+            <div class="panel-bar">
+              <span class="panel-title">&gt;_ SPIFFE JWT-SVID (auto-updating)</span>
+              <button class="icon-btn" id="live-copy-raw" type="button">Copy JWT</button>
+            </div>
+            <div class="jwt-box" id="live-encoded-box">Loading SPIRE SVID…</div>
+            <div class="legend">
+              <span class="legend-item"><span class="swatch" style="background:var(--jwt-header)"></span>Header</span>
+              <span class="legend-item"><span class="swatch" style="background:var(--jwt-payload)"></span>Payload</span>
+              <span class="legend-item"><span class="swatch" style="background:var(--jwt-sig)"></span>Signature</span>
+            </div>
+            <div class="status-list" id="live-status-list">
+              <div class="status-row muted">Waiting for SPIRE Workload API…</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="right-stack">
+          <div>
+            <h2 class="col-heading"><span>Decoded Header</span></h2>
+            <div class="panel">
+              <div class="panel-bar">
+                <div class="sub-tabs" data-scope="live" data-target="header">
+                  <button class="sub-tab active" data-mode="json" type="button">JSON</button>
+                  <button class="sub-tab" data-mode="claims" type="button">Claims Breakdown</button>
+                </div>
+                <button class="icon-btn" id="live-copy-header" type="button">Copy</button>
+              </div>
+              <div id="live-header-json-wrap" class="monaco-host h-sm"></div>
+              <div id="live-header-claims-wrap" class="claims-wrap" style="display:none;"></div>
+            </div>
+          </div>
+
+          <div>
+            <h2 class="col-heading"><span>Decoded Payload</span></h2>
+            <div class="panel">
+              <div class="panel-bar">
+                <div class="sub-tabs" data-scope="live" data-target="payload">
+                  <button class="sub-tab active" data-mode="json" type="button">JSON</button>
+                  <button class="sub-tab" data-mode="claims" type="button">Claims Breakdown</button>
+                </div>
+                <button class="icon-btn" id="live-copy-payload" type="button">Copy</button>
+              </div>
+              <div id="live-payload-json-wrap" class="monaco-host h-md"></div>
+              <div id="live-payload-claims-wrap" class="claims-wrap" style="display:none;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: REQUESTS FULL-HEIGHT SCROLLABLE TABLE -->
+    <section class="view" id="view-requests">
+      <div class="tx-toolbar">
+        <span style="font-size:12.5px;color:var(--text-muted);">
+          Click a row to inspect its snapshot in the right drawer (starts at <strong>SPIFFE SVID</strong>). Check <strong>2 rows</strong> to diff them side-by-side.
+        </span>
+        <div class="actions">
+          <button class="btn" id="btn-compare" type="button" disabled>Compare (0/2)</button>
+          <button class="icon-btn" id="btn-clear-tx" type="button" style="display:none;">Clear history</button>
+        </div>
+      </div>
+
+      <div class="panel tx-panel">
+        <div class="tx-table-wrap">
+          <table class="tx-table">
+            <thead>
+              <tr>
+                <th style="width:40px;"></th>
+                <th>#</th>
+                <th>Time</th>
+                <th>1 · SPIFFE SVID</th>
+                <th>2 · Keycloak JWT</th>
+                <th>3 · Permguard JWT</th>
+                <th>4 · Permguard Result</th>
+                <th>Latency</th>
+              </tr>
+            </thead>
+            <tbody id="tx-tbody">
+              <tr>
+                <td colspan="8" class="tx-empty">
+                  No requests yet. Click <strong>Send Request</strong> above to capture a snapshot.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: CONFIGURATIONS -->
+    <section class="view scrollable" id="view-config">
+      <div class="tx-toolbar">
+        <span style="font-size:12.5px;color:var(--text-muted);">
+          Live cryptographic trust configuration fetched from <strong>Keycloak JWKS / OIDC Discovery</strong> and the <strong>SPIRE Trust Bundle</strong>.
+        </span>
+        <button class="icon-btn" id="btn-refresh-config" type="button">Refresh</button>
+      </div>
+
+      <div class="config-grid">
+        <!-- Row 1: Equal-height metadata cards -->
+        <div class="panel">
+          <div class="panel-bar">
+            <span class="panel-title">Keycloak · OIDC &amp; Federated Client Auth</span>
+            <span class="stage-pill ok">active</span>
+          </div>
+          <table class="kv-list" id="cfg-kc-kv">
+            <tbody><tr><td colspan="2" class="mono-dim">Loading…</td></tr></tbody>
+          </table>
+        </div>
+
+        <div class="panel">
+          <div class="panel-bar">
+            <span class="panel-title">SPIRE · Trust Domain &amp; Workload Attestation</span>
+            <span class="stage-pill ok">active</span>
+          </div>
+          <table class="kv-list" id="cfg-spiffe-kv">
+            <tbody><tr><td colspan="2" class="mono-dim">Loading…</td></tr></tbody>
+          </table>
+        </div>
+
+        <!-- Row 2: Equal-height Monaco JSON panels -->
+        <div class="panel">
+          <div class="panel-bar">
+            <div class="sub-tabs" data-scope="cfg" data-target="kc">
+              <button class="sub-tab active" data-mode="jwks" type="button">JWKS Keys</button>
+              <button class="sub-tab" data-mode="discovery" type="button">OIDC Discovery</button>
+            </div>
+            <button class="icon-btn" id="cfg-copy-kc" type="button">Copy JSON</button>
+          </div>
+          <div id="cfg-kc-json-wrap" class="monaco-host h-lg"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-bar">
+            <span class="panel-title">&gt;_ SPIFFE Trust Bundle (JWKS + X.509)</span>
+            <button class="icon-btn" id="cfg-copy-spiffe" type="button">Copy JSON</button>
+          </div>
+          <div id="cfg-spiffe-json-wrap" class="monaco-host h-lg"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- RIGHT DRAWER: REQUEST SNAPSHOT INSPECTOR -->
+  <div class="drawer-backdrop" id="inspect-backdrop">
+    <aside class="drawer" role="dialog" aria-modal="true" aria-label="Request Snapshot">
+      <div class="drawer-header">
+        <div class="drawer-title">
+          <span id="drawer-title-text">Request #1 Snapshot</span>
+          <span class="pill mono" id="drawer-meta-pill"></span>
+        </div>
+        <button class="drawer-close" id="btn-close-inspect" type="button" aria-label="Close">×</button>
+      </div>
+
+      <div class="drawer-bar">
+        <div class="segmented" role="tablist">
+          <button class="seg-btn active" id="snap-tab-svid" type="button" role="tab">
+            1 · SPIFFE SVID <span class="badge">snapshot</span>
+          </button>
+          <button class="seg-btn" id="snap-tab-kc" type="button" role="tab">
+            2 · Keycloak JWT <span class="badge">issued</span>
+          </button>
+          <button class="seg-btn" type="button" role="tab" disabled title="Permguard Authority Plane coming soon">
+            3 · Permguard JWT <span class="badge">soon</span>
+          </button>
+          <button class="seg-btn" type="button" role="tab" disabled title="Permguard Data Plane coming soon">
+            4 · Permguard Result <span class="badge">soon</span>
+          </button>
+        </div>
+        <span class="mono-dim" id="snap-ttl-label"></span>
+      </div>
+
+      <div class="drawer-body">
+        <div class="debugger">
+          <div class="left-col">
+            <h2 class="col-heading"><span>Encoded Token</span></h2>
+            <div class="panel">
+              <div class="panel-bar">
+                <span class="panel-title" id="snap-panel-title">&gt;_ SPIFFE JWT-SVID</span>
+                <button class="icon-btn" id="snap-copy-raw" type="button">Copy JWT</button>
+              </div>
+              <div class="jwt-box" id="snap-encoded-box"></div>
+              <div class="legend">
+                <span class="legend-item"><span class="swatch" style="background:var(--jwt-header)"></span>Header</span>
+                <span class="legend-item"><span class="swatch" style="background:var(--jwt-payload)"></span>Payload</span>
+                <span class="legend-item"><span class="swatch" style="background:var(--jwt-sig)"></span>Signature</span>
+              </div>
+              <div class="status-list" id="snap-status-list"></div>
+            </div>
+          </div>
+
+          <div class="right-stack">
+            <div>
+              <h2 class="col-heading"><span>Decoded Header</span></h2>
+              <div class="panel">
+                <div class="panel-bar">
+                  <div class="sub-tabs" data-scope="snap" data-target="header">
+                    <button class="sub-tab active" data-mode="json" type="button">JSON</button>
+                    <button class="sub-tab" data-mode="claims" type="button">Claims Breakdown</button>
+                  </div>
+                  <button class="icon-btn" id="snap-copy-header" type="button">Copy</button>
+                </div>
+                <div id="snap-header-json-wrap" class="monaco-host h-sm"></div>
+                <div id="snap-header-claims-wrap" class="claims-wrap" style="display:none;"></div>
+              </div>
+            </div>
+
+            <div>
+              <h2 class="col-heading"><span>Decoded Payload</span></h2>
+              <div class="panel">
+                <div class="panel-bar">
+                  <div class="sub-tabs" data-scope="snap" data-target="payload">
+                    <button class="sub-tab active" data-mode="json" type="button">JSON</button>
+                    <button class="sub-tab" data-mode="claims" type="button">Claims Breakdown</button>
+                  </div>
+                  <button class="icon-btn" id="snap-copy-payload" type="button">Copy</button>
+                </div>
+                <div id="snap-payload-json-wrap" class="monaco-host h-md"></div>
+                <div id="snap-payload-claims-wrap" class="claims-wrap" style="display:none;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- RIGHT DRAWER: GIT-STYLE MONACO DIFF COMPARE -->
+  <div class="drawer-backdrop" id="compare-backdrop">
+    <aside class="drawer wide" role="dialog" aria-modal="true" aria-label="Compare Requests">
+      <div class="drawer-header">
+        <div class="drawer-title">
+          <span id="compare-title-text">Compare Requests</span>
+        </div>
+        <button class="drawer-close" id="btn-close-compare" type="button" aria-label="Close">×</button>
+      </div>
+
+      <div class="drawer-bar">
+        <div class="segmented" role="tablist">
+          <button class="seg-btn active" id="diff-tab-svid" type="button" role="tab">1 · SPIFFE SVID</button>
+          <button class="seg-btn" id="diff-tab-kc" type="button" role="tab">2 · Keycloak JWT</button>
+          <button class="seg-btn" id="diff-tab-full" type="button" role="tab">Full Snapshot</button>
+        </div>
+        <div class="segmented" role="tablist">
+          <button class="seg-btn active" id="diff-mode-side" type="button">Side by side</button>
+          <button class="seg-btn" id="diff-mode-inline" type="button">Inline</button>
+        </div>
+      </div>
+
+      <div class="drawer-body diff-body">
+        <div class="diff-labels">
+          <div class="diff-label-card" id="diff-left-label">Original</div>
+          <div class="diff-label-card" id="diff-right-label">Modified</div>
+        </div>
+        <div class="panel" style="flex:1;min-height:0;display:flex;flex-direction:column;">
+          <div id="monaco-diff-host" class="monaco-host h-diff"></div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs/loader.js"></script>
+  <script>
+    const CLAIM_DOCS = {
+      alg: "Cryptographic signing algorithm",
+      typ: "Token type",
+      kid: "Key ID in issuer JWKS / SPIFFE bundle",
+      iss: "Token issuer URL",
+      sub: "Subject identifier (SPIFFE ID or Keycloak service account)",
+      aud: "Intended audience",
+      azp: "Authorized party (OAuth client_id)",
+      client_id: "Authenticated OAuth client_id",
+      exp: "Expiration time (Unix epoch)",
+      iat: "Issued at time (Unix epoch)",
+      jti: "Unique JWT identifier",
+      scope: "OAuth 2.0 scopes granted",
+      realm_access: "Keycloak Realm Roles assigned to the service account",
+      resource_access: "Keycloak Client Roles",
+      preferred_username: "Keycloak service account username",
+      spiffe_id: "Authenticated workload SPIFFE ID (custom Keycloak protocol mapper)",
+    };
+
+    const state = {
+      mainTab: "svid",
+      liveSvid: null,
+      liveHeaderMode: "json",
+      livePayloadMode: "json",
+      transactions: [],
+      inspectedTxId: null,
+      compareIds: [],
+      snapStage: "svid", // always opens at SPIFFE SVID
+      snapHeaderMode: "json",
+      snapPayloadMode: "json",
+      diffStage: "svid",
+      diffSideBySide: true,
+      configData: null,
+      cfgKcMode: "jwks",
+      nextTxId: 1,
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    // -------------------------------------------------------------------------
+    // Monaco Editor Manager (with automatic fallback if CDN is unreachable)
+    // -------------------------------------------------------------------------
+    let monacoReady = false;
+    const editors = {};
+    const pendingText = {};
+    let diffEditor = null;
+    let pendingDiff = null;
+
+    function setJsonEditor(hostId, obj) {
+      const text = obj ? JSON.stringify(obj, null, 2) : "";
+      pendingText[hostId] = text;
+      const host = $(hostId);
+      if (!host) return;
+      if (!monacoReady) {
+        host.innerHTML = `<pre class="fallback-json">${escapeHtml(text || "—")}</pre>`;
+        return;
+      }
+      if (!editors[hostId]) {
+        host.innerHTML = "";
+        editors[hostId] = monaco.editor.create(host, {
+          value: text,
+          language: "json",
+          theme: "permguard-dark",
+          readOnly: true,
+          automaticLayout: true,
+          minimap: { enabled: false },
+          scrollBeyondLastLine: false,
+          fontSize: 12.5,
+          lineHeight: 20,
+          fontFamily: 'ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+          renderLineHighlight: "none",
+          folding: true,
+          lineNumbersMinChars: 3,
+          padding: { top: 10, bottom: 10 },
+          overviewRulerLanes: 0,
+        });
+      } else if (editors[hostId].getValue() !== text) {
+        editors[hostId].setValue(text);
+      }
+      setTimeout(() => editors[hostId] && editors[hostId].layout(), 0);
+    }
+
+    function setDiffContent(leftObj, rightObj) {
+      const leftText = JSON.stringify(leftObj, null, 2);
+      const rightText = JSON.stringify(rightObj, null, 2);
+      pendingDiff = { leftText, rightText };
+      const host = $("monaco-diff-host");
+      if (!host) return;
+      if (!monacoReady) {
+        host.innerHTML = `<pre class="fallback-json">--- Original\n${escapeHtml(leftText)}\n\n+++ Modified\n${escapeHtml(rightText)}</pre>`;
+        return;
+      }
+      if (!diffEditor) {
+        host.innerHTML = "";
+        diffEditor = monaco.editor.createDiffEditor(host, {
+          theme: "permguard-dark",
+          readOnly: true,
+          automaticLayout: true,
+          renderSideBySide: state.diffSideBySide,
+          minimap: { enabled: false },
+          scrollBeyondLastLine: false,
+          fontSize: 12.5,
+          lineHeight: 20,
+          fontFamily: 'ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+          padding: { top: 10, bottom: 10 },
+          ignoreTrimWhitespace: false,
+        });
+      } else {
+        diffEditor.updateOptions({ renderSideBySide: state.diffSideBySide });
+      }
+      const prevModel = diffEditor.getModel();
+      const origModel = monaco.editor.createModel(leftText, "json");
+      const modModel = monaco.editor.createModel(rightText, "json");
+      diffEditor.setModel({ original: origModel, modified: modModel });
+      if (prevModel) {
+        prevModel.original && prevModel.original.dispose();
+        prevModel.modified && prevModel.modified.dispose();
+      }
+      setTimeout(() => diffEditor && diffEditor.layout(), 0);
+    }
+
+    if (window.require) {
+      window.require.config({ paths: { vs: "https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs" } });
+      window.require(["vs/editor/editor.main"], () => {
+        monaco.editor.defineTheme("permguard-dark", {
+          base: "vs-dark",
+          inherit: true,
+          rules: [
+            { token: "string.key.json", foreground: "C4B5FD" },
+            { token: "string.value.json", foreground: "34D399" },
+            { token: "number", foreground: "60A5FA" },
+            { token: "keyword.json", foreground: "FB923C" },
+          ],
+          colors: {
+            "editor.background": "#0e0e13",
+            "editor.foreground": "#ececf1",
+            "editorLineNumber.foreground": "#4a4a5c",
+            "editorLineNumber.activeForeground": "#9393a3",
+            "editorGutter.background": "#0e0e13",
+            "diffEditor.insertedTextBackground": "#16a34a2e",
+            "diffEditor.removedTextBackground": "#dc26262e",
+            "diffEditor.insertedLineBackground": "#16a34a1c",
+            "diffEditor.removedLineBackground": "#dc26261c",
+          },
+        });
+        monacoReady = true;
+        Object.entries(pendingText).forEach(([id, txt]) => {
+          try { setJsonEditor(id, txt ? JSON.parse(txt) : null); } catch (_) {}
+        });
+        if (pendingDiff) {
+          try { setDiffContent(JSON.parse(pendingDiff.leftText), JSON.parse(pendingDiff.rightText)); } catch (_) {}
+        }
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // Helpers
+    // -------------------------------------------------------------------------
+    function escapeHtml(str) {
+      return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    function formatEpoch(sec) {
+      if (typeof sec !== "number") return "";
+      const d = new Date(sec * 1000);
+      return d.toLocaleString() + " (" + d.toISOString() + ")";
+    }
+
+    function shortTime(date) {
+      return date.toLocaleTimeString([], { hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    }
+
+    function remainingSecs(payload) {
+      if (!payload || typeof payload.exp !== "number") return null;
+      return Math.round(payload.exp - Date.now() / 1000);
+    }
+
+    function renderClaimsTable(obj) {
+      const entries = Object.entries(obj || {});
+      if (!entries.length) return `<pre class="fallback-json">No claims</pre>`;
+      const rows = entries.map(([k, v]) => {
+        let valHtml;
+        if (k === "realm_access" && v && Array.isArray(v.roles)) {
+          valHtml = `<div class="role-chips">${v.roles.map((r) => `<span class="role-chip">${escapeHtml(r)}</span>`).join("")}</div>`;
+        } else if (typeof v === "object" && v !== null) {
+          valHtml = `<code>${escapeHtml(JSON.stringify(v))}</code>`;
+        } else {
+          valHtml = escapeHtml(String(v));
+        }
+        let desc = CLAIM_DOCS[k] || "";
+        if ((k === "exp" || k === "iat" || k === "nbf") && typeof v === "number") {
+          desc = `${desc ? desc + " · " : ""}${formatEpoch(v)}`;
+        }
+        return `<tr>
+          <td class="claim-key">${escapeHtml(k)}</td>
+          <td class="claim-val">${valHtml}${desc ? `<span class="claim-desc">${escapeHtml(desc)}</span>` : ""}</td>
+        </tr>`;
+      }).join("");
+      return `<table class="claims-table"><tbody>${rows}</tbody></table>`;
+    }
+
+    function renderEncoded(raw) {
+      const parts = raw.split(".");
+      if (parts.length !== 3) return escapeHtml(raw);
+      return `<span class="seg-header">${escapeHtml(parts[0])}</span><span class="seg-dot">.</span><span class="seg-payload">${escapeHtml(parts[1])}</span><span class="seg-dot">.</span><span class="seg-sig">${escapeHtml(parts[2])}</span>`;
+    }
+
+    function findTx(id) {
+      return state.transactions.find((t) => t.id === id) || null;
+    }
+
+    function updateCountdowns() {
+      if (state.liveSvid) {
+        const secs = remainingSecs(state.liveSvid.payload);
+        if (secs != null) {
+          $("meta-svid-ttl").textContent = secs > 0 ? `${secs}s remaining` : "rotating…";
+          $("live-ttl-label").textContent = secs > 0 ? `TTL ~${secs}s` : "rotating…";
+        }
+      }
+      const tx = findTx(state.inspectedTxId);
+      if (tx) {
+        const payload = state.snapStage === "kc" ? tx.keycloak.payload : tx.svid.payload;
+        const secs = remainingSecs(payload);
+        if (secs != null) {
+          $("snap-ttl-label").textContent = secs > 0 ? `TTL ~${secs}s` : `expired ${Math.abs(secs)}s ago`;
+        }
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // Render Functions
+    // -------------------------------------------------------------------------
+    function renderLiveSvid() {
+      const s = state.liveSvid;
+      if (!s) return;
+      $("meta-spiffe-id").textContent = s.spiffe_id;
+      $("meta-trust-domain").textContent = s.trust_domain;
+      $("meta-x509-serial").textContent = s.x509 ? s.x509.serial.slice(0, 14) + "…" : "—";
+      $("live-encoded-box").innerHTML = renderEncoded(s.token);
+      $("live-status-list").innerHTML = `
+        <div class="status-row">✓ Valid JWT-SVID</div>
+        <div class="status-row">✓ Issued by SPIRE Workload API (${escapeHtml(s.trust_domain)})</div>
+        <div class="status-row muted">Audience: <code>${escapeHtml(s.audience)}</code></div>
+      `;
+
+      const showHJson = state.liveHeaderMode === "json";
+      $("live-header-json-wrap").style.display = showHJson ? "block" : "none";
+      $("live-header-claims-wrap").style.display = showHJson ? "none" : "block";
+      if (showHJson) setJsonEditor("live-header-json-wrap", s.header);
+      else $("live-header-claims-wrap").innerHTML = renderClaimsTable(s.header);
+
+      const showPJson = state.livePayloadMode === "json";
+      $("live-payload-json-wrap").style.display = showPJson ? "block" : "none";
+      $("live-payload-claims-wrap").style.display = showPJson ? "none" : "block";
+      if (showPJson) setJsonEditor("live-payload-json-wrap", s.payload);
+      else $("live-payload-claims-wrap").innerHTML = renderClaimsTable(s.payload);
+    }
+
+    function renderRequestsTable() {
+      $("nav-req-count").textContent = String(state.transactions.length);
+      $("btn-clear-tx").style.display = state.transactions.length ? "inline-flex" : "none";
+
+      const cmpBtn = $("btn-compare");
+      cmpBtn.textContent = `Compare (${state.compareIds.length}/2)`;
+      cmpBtn.disabled = state.compareIds.length !== 2;
+      cmpBtn.classList.toggle("btn-primary", state.compareIds.length === 2);
+
+      const tbody = $("tx-tbody");
+      if (!state.transactions.length) {
+        tbody.innerHTML = `<tr>
+          <td colspan="8" class="tx-empty">
+            No requests yet. Click <strong>Send Request</strong> above to capture a snapshot.
+          </td>
+        </tr>`;
+        return;
+      }
+
+      tbody.innerHTML = state.transactions.map((tx) => {
+        const isSel = tx.id === state.inspectedTxId;
+        const isChecked = state.compareIds.includes(tx.id);
+        const disableCheck = !isChecked && state.compareIds.length >= 2;
+        const svidKid = tx.svid.header && tx.svid.header.kid ? tx.svid.header.kid.slice(0, 8) : "svid";
+        const svidIat = tx.svid.payload && tx.svid.payload.iat ? shortTime(new Date(tx.svid.payload.iat * 1000)) : "";
+        const kcJti = tx.keycloak.payload && tx.keycloak.payload.jti ? tx.keycloak.payload.jti.slice(-8) : "jwt";
+        const kcOk = tx.keycloak.signature_verified;
+        return `<tr class="${isSel ? "selected" : ""}" data-tx-id="${tx.id}">
+          <td onclick="event.stopPropagation()">
+            <input type="checkbox" class="tx-check" data-check-id="${tx.id}" ${isChecked ? "checked" : ""} ${disableCheck ? "disabled" : ""} aria-label="Select Request #${tx.id} for compare" />
+          </td>
+          <td class="mono-dim">#${tx.id}</td>
+          <td class="mono-dim">${escapeHtml(tx.time)}</td>
+          <td><span class="stage-pill ok">✓ ${escapeHtml(svidKid)}… · iat ${escapeHtml(svidIat)}</span></td>
+          <td><span class="stage-pill ${kcOk ? "ok" : "err"}">${kcOk ? "✓" : "⚠"} ${escapeHtml(tx.keycloak.header.alg)} · …${escapeHtml(kcJti)}</span></td>
+          <td><span class="stage-pill disabled">— coming soon</span></td>
+          <td><span class="stage-pill disabled">— coming soon</span></td>
+          <td class="mono-dim">${tx.durationMs} ms</td>
+        </tr>`;
+      }).join("");
+
+      tbody.querySelectorAll("tr[data-tx-id]").forEach((row) => {
+        row.addEventListener("click", () => openInspectDrawer(Number(row.dataset.txId)));
+      });
+
+      tbody.querySelectorAll("input[data-check-id]").forEach((cb) => {
+        cb.addEventListener("change", () => {
+          const id = Number(cb.dataset.checkId);
+          if (cb.checked) {
+            if (!state.compareIds.includes(id) && state.compareIds.length < 2) state.compareIds.push(id);
+          } else {
+            state.compareIds = state.compareIds.filter((x) => x !== id);
+          }
+          renderRequestsTable();
+        });
+      });
+    }
+
+    function openInspectDrawer(txId) {
+      state.inspectedTxId = txId;
+      state.snapStage = "svid"; // Always start at SPIFFE SVID
+      $("inspect-backdrop").classList.add("open");
+      renderRequestsTable();
+      renderInspectDrawer();
+    }
+
+    function closeInspectDrawer() {
+      state.inspectedTxId = null;
+      $("inspect-backdrop").classList.remove("open");
+      renderRequestsTable();
+    }
+
+    function renderInspectDrawer() {
+      const tx = findTx(state.inspectedTxId);
+      if (!tx) return;
+
+      $("drawer-title-text").textContent = `Request #${tx.id} Snapshot`;
+      $("drawer-meta-pill").textContent = `${tx.time} · ${tx.durationMs} ms`;
+      $("snap-tab-svid").classList.toggle("active", state.snapStage === "svid");
+      $("snap-tab-kc").classList.toggle("active", state.snapStage === "kc");
+
+      let headerObj, payloadObj;
+      if (state.snapStage === "kc") {
+        const kc = tx.keycloak;
+        headerObj = kc.header;
+        payloadObj = kc.payload;
+        $("snap-panel-title").textContent = ">_ Keycloak Access JWT";
+        $("snap-encoded-box").innerHTML = renderEncoded(kc.access_token);
+        const sigRow = kc.signature_verified
+          ? `<div class="status-row">✓ Signature Verified (Keycloak JWKS${kc.jwks_kid ? ` · kid ${escapeHtml(kc.jwks_kid)}` : ""})</div>`
+          : `<div class="status-row warn">⚠ Signature verification failed against Keycloak JWKS</div>`;
+        $("snap-status-list").innerHTML = `
+          <div class="status-row">✓ Valid JWT (Request #${tx.id})</div>
+          ${sigRow}
+          <div class="status-row muted">Authenticated via <code>${escapeHtml(kc.client_assertion_type)}</code></div>
+        `;
+      } else {
+        const s = tx.svid;
+        headerObj = s.header;
+        payloadObj = s.payload;
+        $("snap-panel-title").textContent = ">_ SPIFFE JWT-SVID (captured snapshot)";
+        $("snap-encoded-box").innerHTML = renderEncoded(s.token);
+        $("snap-status-list").innerHTML = `
+          <div class="status-row">✓ Valid JWT-SVID</div>
+          <div class="status-row">✓ Issued by SPIRE (${escapeHtml(s.trust_domain)})</div>
+          <div class="status-row muted">Captured at ${escapeHtml(tx.time)} for Request #${tx.id}</div>
+        `;
+      }
+
+      const showHJson = state.snapHeaderMode === "json";
+      $("snap-header-json-wrap").style.display = showHJson ? "block" : "none";
+      $("snap-header-claims-wrap").style.display = showHJson ? "none" : "block";
+      if (showHJson) setJsonEditor("snap-header-json-wrap", headerObj);
+      else $("snap-header-claims-wrap").innerHTML = renderClaimsTable(headerObj);
+
+      const showPJson = state.snapPayloadMode === "json";
+      $("snap-payload-json-wrap").style.display = showPJson ? "block" : "none";
+      $("snap-payload-claims-wrap").style.display = showPJson ? "none" : "block";
+      if (showPJson) setJsonEditor("snap-payload-json-wrap", payloadObj);
+      else $("snap-payload-claims-wrap").innerHTML = renderClaimsTable(payloadObj);
+
+      updateCountdowns();
+    }
+
+    function openCompareDrawer() {
+      if (state.compareIds.length !== 2) return;
+      // Order older on left, newer on right (by tx id)
+      const [idA, idB] = [...state.compareIds].sort((a, b) => a - b);
+      state.compareIds = [idA, idB];
+      state.diffStage = "svid";
+      $("compare-backdrop").classList.add("open");
+      renderCompareDrawer();
+    }
+
+    function closeCompareDrawer() {
+      $("compare-backdrop").classList.remove("open");
+    }
+
+    function extractStageObj(tx, stage) {
+      if (stage === "svid") return { header: tx.svid.header, payload: tx.svid.payload };
+      if (stage === "kc") return { header: tx.keycloak.header, payload: tx.keycloak.payload };
+      return {
+        spiffe_svid: { header: tx.svid.header, payload: tx.svid.payload },
+        keycloak_jwt: { header: tx.keycloak.header, payload: tx.keycloak.payload },
+      };
+    }
+
+    function renderCompareDrawer() {
+      const [idA, idB] = state.compareIds;
+      const txA = findTx(idA);
+      const txB = findTx(idB);
+      if (!txA || !txB) return;
+
+      $("compare-title-text").textContent = `Compare Request #${txA.id} vs Request #${txB.id}`;
+      $("diff-left-label").innerHTML = `<span>Original · <strong>Request #${txA.id}</strong></span><span>${escapeHtml(txA.time)}</span>`;
+      $("diff-right-label").innerHTML = `<span>Modified · <strong>Request #${txB.id}</strong></span><span>${escapeHtml(txB.time)}</span>`;
+
+      $("diff-tab-svid").classList.toggle("active", state.diffStage === "svid");
+      $("diff-tab-kc").classList.toggle("active", state.diffStage === "kc");
+      $("diff-tab-full").classList.toggle("active", state.diffStage === "full");
+      $("diff-mode-side").classList.toggle("active", state.diffSideBySide);
+      $("diff-mode-inline").classList.toggle("active", !state.diffSideBySide);
+
+      setDiffContent(extractStageObj(txA, state.diffStage), extractStageObj(txB, state.diffStage));
+    }
+
+    function renderConfig() {
+      const cfg = state.configData;
+      if (!cfg) return;
+      const kc = cfg.keycloak;
+      const sp = cfg.spiffe;
+
+      $("cfg-kc-kv").innerHTML = `<tbody>
+        <tr><td class="kv-k">Realm</td><td class="kv-v">${escapeHtml(kc.realm)}</td></tr>
+        <tr><td class="kv-k">Issuer</td><td class="kv-v">${escapeHtml(kc.issuer)}</td></tr>
+        <tr><td class="kv-k">JWKS Endpoint</td><td class="kv-v">${escapeHtml(kc.jwks_endpoint)}</td></tr>
+        <tr><td class="kv-k">Token Endpoint</td><td class="kv-v">${escapeHtml(kc.token_endpoint)}</td></tr>
+        <tr><td class="kv-k">Discovery URL</td><td class="kv-v">${escapeHtml(kc.well_known_endpoint)}</td></tr>
+        <tr><td class="kv-k">Client / Auth</td><td class="kv-v">${escapeHtml(kc.client_id)} · ${escapeHtml(kc.client_authenticator)} (IdP: ${escapeHtml(kc.idp_alias)})</td></tr>
+      </tbody>`;
+
+      setJsonEditor("cfg-kc-json-wrap", state.cfgKcMode === "jwks" ? kc.jwks : kc.discovery);
+
+      const keyCount = sp.bundle && Array.isArray(sp.bundle.keys) ? sp.bundle.keys.length : 0;
+      $("cfg-spiffe-kv").innerHTML = `<tbody>
+        <tr><td class="kv-k">Trust Domain</td><td class="kv-v">${escapeHtml(sp.trust_domain)}</td></tr>
+        <tr><td class="kv-k">SPIFFE ID</td><td class="kv-v">${escapeHtml(sp.spiffe_id)}</td></tr>
+        <tr><td class="kv-k">Bundle Endpoint</td><td class="kv-v">${escapeHtml(sp.bundle_endpoint)}</td></tr>
+        <tr><td class="kv-k">Selector</td><td class="kv-v">${escapeHtml(sp.selector)}</td></tr>
+        <tr><td class="kv-k">Workload Socket</td><td class="kv-v">${escapeHtml(sp.workload_socket)}</td></tr>
+        <tr><td class="kv-k">Active Keys</td><td class="kv-v">${keyCount} keys (JWT-SVID + X.509-SVID)</td></tr>
+      </tbody>`;
+
+      setJsonEditor("cfg-spiffe-json-wrap", sp.bundle);
+    }
+
+    function render() {
+      $("nav-svid").classList.toggle("active", state.mainTab === "svid");
+      $("nav-requests").classList.toggle("active", state.mainTab === "requests");
+      $("nav-config").classList.toggle("active", state.mainTab === "config");
+      $("view-svid").classList.toggle("active", state.mainTab === "svid");
+      $("view-requests").classList.toggle("active", state.mainTab === "requests");
+      $("view-config").classList.toggle("active", state.mainTab === "config");
+
+      $("step-1").classList.toggle("active", Boolean(state.liveSvid));
+      $("step-2").classList.toggle("active", state.transactions.length > 0);
+
+      renderLiveSvid();
+      renderRequestsTable();
+      if (state.mainTab === "config") renderConfig();
+      updateCountdowns();
+    }
+
+    // -------------------------------------------------------------------------
+    // API Calls
+    // -------------------------------------------------------------------------
+    function showError(msg) {
+      const el = $("error-banner");
+      el.style.display = msg ? "block" : "none";
+      el.textContent = msg || "";
+    }
+
+    function flashRotated() {
+      const pill = $("live-sync-pill");
+      pill.textContent = `SVID rotated at ${shortTime(new Date())}`;
+      pill.classList.add("flash");
+      setTimeout(() => {
+        pill.classList.remove("flash");
+        pill.textContent = "Auto-syncing SVID every 5s";
+      }, 3000);
+    }
+
+    async function loadMeta() {
+      try {
+        const res = await fetch("/api/meta");
+        if (!res.ok) return;
+        const meta = await res.json();
+        if (meta.keycloak_console_url) $("kc-console-link").href = meta.keycloak_console_url;
+      } catch (_) {}
+    }
+
+    async function pollSvid() {
+      try {
+        const res = await fetch("/api/svid");
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+        const prevToken = state.liveSvid ? state.liveSvid.token : null;
+        state.liveSvid = data;
+        $("status-dot").classList.remove("err");
+        $("status-text").textContent = "SPIRE SVID active";
+        if (prevToken && prevToken !== data.token) flashRotated();
+        renderLiveSvid();
+        updateCountdowns();
+      } catch (err) {
+        $("status-dot").classList.add("err");
+        $("status-text").textContent = "SPIRE unavailable";
+        if (!state.liveSvid) showError(`Failed to fetch SPIFFE SVID from demo-api: ${err.message}`);
+      }
+    }
+
+    async function loadConfig() {
+      try {
+        const res = await fetch("/api/config");
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+        state.configData = data;
+        renderConfig();
+      } catch (err) {
+        showError(`Failed to load configurations: ${err.message}`);
+      }
+    }
+
+    async function sendRequest() {
+      showError(null);
+      const btn = $("btn-send-request");
+      const label = $("btn-send-label");
+      btn.disabled = true;
+      label.innerHTML = `<span class="spinner"></span> Running…`;
+      const t0 = performance.now();
+      try {
+        const res = await fetch("/api/exchange-jwt", { method: "POST" });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+        const durationMs = Math.max(1, Math.round(performance.now() - t0));
+        state.liveSvid = data.svid;
+        const tx = {
+          id: state.nextTxId++,
+          time: shortTime(new Date()),
+          durationMs,
+          svid: data.svid,
+          keycloak: data.keycloak,
+        };
+        state.transactions.unshift(tx);
+        state.mainTab = "requests";
+        render();
+      } catch (err) {
+        showError(`Keycloak JWT exchange failed:\n${err.message}`);
+      } finally {
+        btn.disabled = false;
+        label.textContent = "Send Request";
+      }
+    }
+
+    async function copyText(text, btn) {
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+        const prev = btn.textContent;
+        btn.textContent = "Copied!";
+        setTimeout(() => { btn.textContent = prev; }, 1200);
+      } catch (_) {}
+    }
+
+    // -------------------------------------------------------------------------
+    // Event Listeners
+    // -------------------------------------------------------------------------
+    $("nav-svid").addEventListener("click", () => { state.mainTab = "svid"; render(); });
+    $("nav-requests").addEventListener("click", () => { state.mainTab = "requests"; render(); });
+    $("nav-config").addEventListener("click", () => {
+      state.mainTab = "config";
+      if (!state.configData) loadConfig();
+      render();
+    });
+
+    $("btn-send-request").addEventListener("click", sendRequest);
+    $("btn-refresh-config").addEventListener("click", loadConfig);
+    $("btn-compare").addEventListener("click", openCompareDrawer);
+    $("btn-clear-tx").addEventListener("click", () => {
+      state.transactions = [];
+      state.compareIds = [];
+      closeInspectDrawer();
+      closeCompareDrawer();
+      render();
+    });
+
+    $("btn-close-inspect").addEventListener("click", closeInspectDrawer);
+    $("inspect-backdrop").addEventListener("click", (e) => { if (e.target === $("inspect-backdrop")) closeInspectDrawer(); });
+    $("btn-close-compare").addEventListener("click", closeCompareDrawer);
+    $("compare-backdrop").addEventListener("click", (e) => { if (e.target === $("compare-backdrop")) closeCompareDrawer(); });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        closeInspectDrawer();
+        closeCompareDrawer();
+      }
+    });
+
+    $("snap-tab-svid").addEventListener("click", () => { state.snapStage = "svid"; renderInspectDrawer(); });
+    $("snap-tab-kc").addEventListener("click", () => { state.snapStage = "kc"; renderInspectDrawer(); });
+
+    $("diff-tab-svid").addEventListener("click", () => { state.diffStage = "svid"; renderCompareDrawer(); });
+    $("diff-tab-kc").addEventListener("click", () => { state.diffStage = "kc"; renderCompareDrawer(); });
+    $("diff-tab-full").addEventListener("click", () => { state.diffStage = "full"; renderCompareDrawer(); });
+    $("diff-mode-side").addEventListener("click", () => { state.diffSideBySide = true; renderCompareDrawer(); });
+    $("diff-mode-inline").addEventListener("click", () => { state.diffSideBySide = false; renderCompareDrawer(); });
+
+    document.querySelectorAll(".sub-tabs").forEach((group) => {
+      const scope = group.dataset.scope;
+      const target = group.dataset.target;
+      group.querySelectorAll(".sub-tab").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const mode = btn.dataset.mode;
+          if (scope === "live" && target === "header") state.liveHeaderMode = mode;
+          if (scope === "live" && target === "payload") state.livePayloadMode = mode;
+          if (scope === "snap" && target === "header") state.snapHeaderMode = mode;
+          if (scope === "snap" && target === "payload") state.snapPayloadMode = mode;
+          if (scope === "cfg" && target === "kc") state.cfgKcMode = mode;
+          group.querySelectorAll(".sub-tab").forEach((b) => b.classList.toggle("active", b === btn));
+          if (scope === "live") renderLiveSvid();
+          if (scope === "snap") renderInspectDrawer();
+          if (scope === "cfg") renderConfig();
+        });
+      });
+    });
+
+    $("live-copy-raw").addEventListener("click", () => { if (state.liveSvid) copyText(state.liveSvid.token, $("live-copy-raw")); });
+    $("live-copy-header").addEventListener("click", () => { if (state.liveSvid) copyText(JSON.stringify(state.liveSvid.header, null, 2), $("live-copy-header")); });
+    $("live-copy-payload").addEventListener("click", () => { if (state.liveSvid) copyText(JSON.stringify(state.liveSvid.payload, null, 2), $("live-copy-payload")); });
+
+    $("snap-copy-raw").addEventListener("click", () => {
+      const tx = findTx(state.inspectedTxId);
+      if (tx) copyText(state.snapStage === "kc" ? tx.keycloak.access_token : tx.svid.token, $("snap-copy-raw"));
+    });
+    $("snap-copy-header").addEventListener("click", () => {
+      const tx = findTx(state.inspectedTxId);
+      if (tx) copyText(JSON.stringify(state.snapStage === "kc" ? tx.keycloak.header : tx.svid.header, null, 2), $("snap-copy-header"));
+    });
+    $("snap-copy-payload").addEventListener("click", () => {
+      const tx = findTx(state.inspectedTxId);
+      if (tx) copyText(JSON.stringify(state.snapStage === "kc" ? tx.keycloak.payload : tx.svid.payload, null, 2), $("snap-copy-payload"));
+    });
+
+    $("cfg-copy-kc").addEventListener("click", () => {
+      if (!state.configData) return;
+      const obj = state.cfgKcMode === "jwks" ? state.configData.keycloak.jwks : state.configData.keycloak.discovery;
+      copyText(JSON.stringify(obj, null, 2), $("cfg-copy-kc"));
+    });
+    $("cfg-copy-spiffe").addEventListener("click", () => {
+      if (!state.configData) return;
+      copyText(JSON.stringify(state.configData.spiffe.bundle, null, 2), $("cfg-copy-spiffe"));
+    });
+
+    loadMeta();
+    pollSvid();
+    setInterval(pollSvid, 5000);
+    setInterval(updateCountdowns, 1000);
+  </script>
+</body>
+</html>
