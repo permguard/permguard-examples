@@ -1876,7 +1876,9 @@
           theme: "permguard-dark",
           readOnly: true,
           automaticLayout: true,
-          wordWrap: language === "shell" ? "on" : "off",
+          wordWrap: "off",
+          stickyScroll: { enabled: false },
+          scrollbar: { alwaysConsumeMouseWheel: false },
           minimap: { enabled: false },
           scrollBeyondLastLine: false,
           fontSize: 12.5,
@@ -1893,10 +1895,10 @@
         if (model && model.getLanguageId() !== language) {
           monaco.editor.setModelLanguage(model, language);
         }
-        editors[hostId].updateOptions({ wordWrap: language === "shell" ? "on" : "off" });
         if (editors[hostId].getValue() !== (text || "")) {
           editors[hostId].setValue(text || "");
         }
+        editors[hostId].setScrollPosition({ scrollTop: 0, scrollLeft: 0 });
       }
       setTimeout(() => editors[hostId] && editors[hostId].layout(), 0);
     }

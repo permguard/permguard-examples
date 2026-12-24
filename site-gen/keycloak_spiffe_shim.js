@@ -29,8 +29,7 @@
     }
 
     if (url === "/api/meta") {
-      const snap = await loadSnapshot();
-      return jsonResp(snap.meta || {});
+      return jsonResp({});
     }
 
     if (url === "/api/svid") {
@@ -128,6 +127,18 @@
       </div>
     `;
     document.body.prepend(bar);
+    // Disable Keycloak Admin link in static snapshot mode (only available locally with Docker)
+    const kcLink = document.getElementById("kc-console-link");
+    if (kcLink) {
+      kcLink.removeAttribute("href");
+      kcLink.setAttribute("aria-disabled", "true");
+      kcLink.title = "Available only when running locally with Docker";
+      kcLink.style.opacity = "0.45";
+      kcLink.style.cursor = "not-allowed";
+      kcLink.style.textDecoration = "none";
+      kcLink.addEventListener("click", (e) => e.preventDefault());
+    }
+
     // Place GitHub link to the right of the language selector in .topbar-right
     const topRight = document.querySelector(".topbar-right");
     if (topRight) {
