@@ -12,9 +12,10 @@
 // Language
 // ---------------------------------------------------------------------------------------------
 
-const LANGUAGES = ["en", "it", "es", "fr", "de"];
-const LANGUAGE_NAMES = { en: "English", it: "Italiano", es: "Español", fr: "Français", de: "Deutsch" };
-const LOCALES = { en: "en-GB", it: "it-IT", es: "es-ES", fr: "fr-FR", de: "de-DE" };
+const LANGUAGES = ["en", "it", "es", "fr"];
+const LANGUAGE_NAMES = { en: "English", it: "Italiano", es: "Español", fr: "Français" };
+const LOCALES = { en: "en-GB", it: "it-IT", es: "es-ES", fr: "fr-FR" };
+const I18N_CACHE = {};
 
 function preferredLanguage() {
   const saved = localStorage.getItem("language");
@@ -28,14 +29,29 @@ function preferredLanguage() {
 
 let language = preferredLanguage();
 
+async function ensureLanguageLoaded(code) {
+  const targets = code === "en" ? ["en"] : ["en", code];
+  await Promise.all(
+    targets.map(async (lang) => {
+      if (I18N_CACHE[lang]) return;
+      try {
+        const res = await fetch(`/i18n/${lang}.json`, { cache: "no-cache" });
+        if (res.ok) I18N_CACHE[lang] = await res.json();
+      } catch {
+        I18N_CACHE[lang] = {};
+      }
+    }),
+  );
+}
+
 function t(key, values = {}) {
-  const text = (window.I18N[language] || {})[key] ?? window.I18N.en[key] ?? key;
+  const text = (I18N_CACHE[language] || {})[key] ?? (I18N_CACHE.en || {})[key] ?? key;
   return text.replace(/\{(\w+)\}/g, (_, name) => (name in values ? String(values[name]) : `{${name}}`));
 }
 
 // Like t(), with nodes in place of the placeholders: `{menu}` becomes the element given for it.
 function tNodes(key, nodes) {
-  const text = (window.I18N[language] || {})[key] ?? window.I18N.en[key] ?? key;
+  const text = (I18N_CACHE[language] || {})[key] ?? (I18N_CACHE.en || {})[key] ?? key;
   return text.split(/(\{\w+\})/).map((part) => {
     const name = part.match(/^\{(\w+)\}$/);
     return name && nodes[name[1]] ? nodes[name[1]] : part;
@@ -1140,11 +1156,12 @@ function setUpLanguageMenu() {
     button.setAttribute("aria-expanded", "false");
     if (focusButton) button.focus();
   };
-  const choose = (code) => {
+  const choose = async (code) => {
     close(true);
     if (code === language) return;
     language = code;
     localStorage.setItem("language", language);
+    await ensureLanguageLoaded(language);
     applyLanguage();
   };
   const open = () => {
@@ -1241,6 +1258,7 @@ function showTransport(transport) {
 }
 
 document.addEventListener("DOMContentLoaded", async () => {
+  await ensureLanguageLoaded(language);
   setUpLanguageMenu();
   setUpMonaco();
   loadPolicies();

@@ -57,6 +57,11 @@ class UiHandler(BaseHTTPRequestHandler):
         if self.path in ("/", "/index.html"):
             self._send(200, "text/html; charset=utf-8", (UI_DIR / "index.html").read_bytes())
             return
+        if self.path in ("/i18n/en.json", "/i18n/it.json", "/i18n/es.json", "/i18n/fr.json"):
+            lang_file = UI_DIR / self.path.lstrip("/")
+            if lang_file.is_file():
+                self._send(200, "application/json; charset=utf-8", lang_file.read_bytes())
+                return
         self._send(404, "text/plain", b"Not found\n")
 
     def do_POST(self) -> None:
