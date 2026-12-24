@@ -1,0 +1,32 @@
+// Copyright (c) 2022 Nitro Agility S.r.l.
+// SPDX-License-Identifier: Apache-2.0
+
+entity Workload;
+entity Order;
+
+action read appliesTo {
+  principal: [Workload],
+  resource: [Order],
+  context: {
+    issuer?: String,
+    roles?: Set<String>,
+  },
+};
+
+action write appliesTo {
+  principal: [Workload],
+  resource: [Order],
+  context: {
+    issuer?: String,
+    roles?: Set<String>,
+  },
+};
+
+action delete appliesTo {
+  principal: [Workload],
+  resource: [Order],
+  context: {
+    issuer?: String,
+    roles?: Set<String>,
+  },
+};

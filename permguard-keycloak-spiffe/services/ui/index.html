@@ -39,7 +39,8 @@
     * { box-sizing: border-box; }
     button:focus, button:focus-visible,
     a:focus, a:focus-visible,
-    input:focus, input:focus-visible { outline: none; }
+    input:focus, input:focus-visible,
+    select:focus, select:focus-visible { outline: none; }
 
     html, body {
       height: 100%;
@@ -141,16 +142,67 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
-      flex-wrap: wrap;
+      gap: 14px;
+      flex-wrap: nowrap;
     }
 
-    .svid-meta { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; }
-    .meta-item { display: flex; flex-direction: column; gap: 1px; }
-    .meta-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-dim); font-weight: 600; }
-    .meta-value { font-family: var(--mono); font-size: 12.5px; color: var(--text); }
+    .svid-meta { display: flex; flex-wrap: nowrap; gap: 16px; align-items: center; min-width: 0; }
+    .meta-item { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+    .meta-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-dim); font-weight: 600; white-space: nowrap; }
+    .meta-value { font-family: var(--mono); font-size: 12px; color: var(--text); display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 
-    .actions { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+    .copy-mini {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-dim);
+      padding: 3px 5px;
+      border-radius: 5px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: color 0.12s ease, background 0.12s ease, border-color 0.12s ease;
+    }
+
+    .copy-mini:hover {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.05);
+      border-color: var(--border);
+    }
+
+    .copy-mini.copied {
+      color: var(--green);
+      border-color: rgba(52, 211, 153, 0.35);
+      background: var(--green-soft);
+    }
+
+    .kv-v-wrap {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .actions { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; flex-shrink: 0; }
+
+    .scenario-select {
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      background: #1b1b24 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239393a3' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") no-repeat right 10px center;
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 7px 28px 7px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .scenario-select:hover { background-color: #232330; border-color: #454558; }
 
     .btn {
       appearance: none;
@@ -633,24 +685,23 @@
       color: #e9d5ff;
     }
 
-    /* Config Grid (2x2 aligned rows, filling viewport height) */
-    .config-grid {
+    /* Config Split (full-height 2-column Metadata + Monaco) */
+    .config-split {
       flex: 1;
       min-height: 0;
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      grid-template-rows: auto minmax(220px, 1fr);
+      grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
       gap: 16px;
       align-items: stretch;
     }
 
-    .config-grid > .panel {
+    .config-split > .panel {
       display: flex;
       flex-direction: column;
       min-height: 0;
     }
 
-    .config-grid > .panel .monaco-host {
+    .config-split > .panel .monaco-host {
       flex: 1;
       min-height: 0;
     }
@@ -675,7 +726,7 @@
     .drawer-backdrop.open { display: flex; }
 
     .drawer {
-      width: min(1040px, 94vw);
+      width: min(1220px, 96vw);
       height: 100vh;
       background: #101016;
       border-left: 1px solid var(--border-strong);
@@ -686,7 +737,7 @@
       animation: slideIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
     }
 
-    .drawer.wide { width: min(1180px, 96vw); }
+    .drawer.wide { width: min(1280px, 96vw); }
 
     @keyframes slideIn {
       from { transform: translateX(32px); opacity: 0.6; }
@@ -740,9 +791,13 @@
       padding: 12px 20px;
       border-bottom: 1px solid var(--border);
       background: #121219;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
+      overflow-x: auto;
       flex-shrink: 0;
     }
+
+    .drawer-bar .segmented { flex-wrap: nowrap; flex-shrink: 0; }
+    .drawer-bar .seg-btn { white-space: nowrap; }
 
     .drawer-body {
       flex: 1;
@@ -801,9 +856,104 @@
       height: 100%;
     }
 
+    /* Interactive Permguard-Admin-style Flow Diagram */
+    .flow-diagram-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .flow-canvas {
+      position: relative;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background:
+        radial-gradient(circle, rgba(255, 255, 255, 0.06) 1px, transparent 1px) 0 0 / 20px 20px,
+        #0b0b10;
+      padding: 18px 18px 16px;
+      overflow-x: auto;
+      flex-shrink: 0;
+    }
+
+    .flow-svg {
+      width: 100%;
+      min-width: 880px;
+      height: 306px;
+      display: block;
+    }
+
+    .flow-node { cursor: pointer; transition: filter 0.15s ease; }
+    .flow-node:hover { filter: brightness(1.12); }
+    .flow-node-rect {
+      fill: #13131b;
+      stroke: #2c2c3c;
+      stroke-width: 1.4;
+      rx: 10;
+      transition: stroke 0.15s ease, fill 0.15s ease;
+    }
+    .flow-node.active .flow-node-rect {
+      stroke: #a855f7;
+      fill: #1a1426;
+      stroke-width: 2;
+    }
+    .flow-edge {
+      fill: none;
+      stroke: #3f3f54;
+      stroke-width: 1.8;
+      cursor: pointer;
+      transition: stroke 0.15s ease, stroke-width 0.15s ease;
+    }
+    .flow-edge.trust {
+      stroke: #5b4b7a;
+      stroke-dasharray: 5 5;
+      stroke-width: 1.4;
+    }
+    .flow-edge.active {
+      stroke: #c084fc;
+      stroke-width: 2.5;
+    }
+    .flow-edge.ok {
+      stroke: #34d399;
+    }
+    .flow-pill-g { cursor: pointer; }
+    .flow-pill-bg {
+      fill: #161621;
+      stroke: #353548;
+      stroke-width: 1.2;
+      rx: 6;
+    }
+    .flow-pill-g.active .flow-pill-bg {
+      fill: #2a1940;
+      stroke: #c084fc;
+      stroke-width: 1.6;
+    }
+    .flow-pill-g:hover .flow-pill-bg { stroke: #a855f7; }
+
+    .flow-detail-card {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .flow-detail-grid {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    @media (max-width: 1180px) {
+      .flow-top { flex-wrap: wrap; }
+      .svid-meta { flex-wrap: wrap; }
+    }
+
     @media (max-width: 1024px) {
       .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .config-grid { grid-template-columns: 1fr; }
+      .config-split { grid-template-columns: 1fr; }
     }
 
     @media (max-width: 900px) {
@@ -848,11 +998,11 @@
         <div class="svid-meta">
           <div class="meta-item">
             <span class="meta-label">Workload SPIFFE ID</span>
-            <span class="meta-value" id="meta-spiffe-id">—</span>
+            <span class="meta-value"><span id="meta-spiffe-id">—</span><button class="copy-mini" id="copy-meta-spiffe" type="button" title="Copy SPIFFE ID" data-copy=""></button></span>
           </div>
           <div class="meta-item">
             <span class="meta-label">Trust Domain</span>
-            <span class="meta-value" id="meta-trust-domain">—</span>
+            <span class="meta-value"><span id="meta-trust-domain">—</span><button class="copy-mini" id="copy-meta-td" type="button" title="Copy Trust Domain" data-copy=""></button></span>
           </div>
           <div class="meta-item">
             <span class="meta-label">Live SVID TTL</span>
@@ -860,11 +1010,17 @@
           </div>
           <div class="meta-item">
             <span class="meta-label">X.509 Serial</span>
-            <span class="meta-value" id="meta-x509-serial">—</span>
+            <span class="meta-value"><span id="meta-x509-serial">—</span><button class="copy-mini" id="copy-meta-serial" type="button" title="Copy full X.509 Serial" data-copy=""></button></span>
           </div>
         </div>
         <div class="actions">
           <button class="btn" id="btn-refresh-svid" type="button">Refresh SVID</button>
+          <select class="scenario-select" id="scenario-select" aria-label="Request scenario">
+            <option value="read">read (PERMIT)</option>
+            <option value="write">write (PERMIT)</option>
+            <option value="delete">delete (DENY)</option>
+            <option value="wrong_dpop">Stolen JWT · wrong DPoP (401)</option>
+          </select>
           <button class="btn btn-primary" id="btn-send-request" type="button">
             <span id="btn-send-label">Send Request</span>
           </button>
@@ -886,18 +1042,18 @@
             <div class="step-sub">Federated <code>jwt-spiffe</code></div>
           </div>
         </div>
-        <div class="step soon">
+        <div class="step" id="step-3">
           <span class="step-num">3</span>
           <div>
             <div class="step-title">Permguard JWT</div>
-            <div class="step-sub">Authority Plane · coming soon</div>
+            <div class="step-sub">Authority Plane · OIDC + DPoP</div>
           </div>
         </div>
-        <div class="step soon">
+        <div class="step" id="step-4">
           <span class="step-num">4</span>
           <div>
             <div class="step-title">Permguard Decision</div>
-            <div class="step-sub">Data Plane PDP · coming soon</div>
+            <div class="step-sub">Data Plane PDP · Cedar</div>
           </div>
         </div>
       </div>
@@ -1023,52 +1179,36 @@
     <!-- TAB 3: CONFIGURATIONS -->
     <section class="view" id="view-config">
       <div class="tx-toolbar">
-        <span style="font-size:12.5px;color:var(--text-muted);">
-          Live cryptographic trust configuration fetched from <strong>Keycloak JWKS / OIDC Discovery</strong> and the <strong>SPIRE Trust Bundle</strong>.
-        </span>
+        <div class="segmented" role="tablist">
+          <button class="seg-btn active" id="cfg-tab-spiffe" type="button" role="tab">1 · SPIRE <span class="badge">Trust Bundle</span></button>
+          <button class="seg-btn" id="cfg-tab-kc" type="button" role="tab">2 · Keycloak <span class="badge">OIDC / JWKS</span></button>
+          <button class="seg-btn" id="cfg-tab-pg" type="button" role="tab">3 · Permguard <span class="badge">JWKS / Cedar</span></button>
+        </div>
         <button class="btn" id="btn-refresh-config" type="button">Refresh</button>
       </div>
 
-      <div class="config-grid">
-        <!-- Row 1: Equal-height metadata cards -->
+      <div class="config-split">
         <div class="panel">
           <div class="panel-bar">
-            <span class="panel-title">Keycloak · OIDC &amp; Federated Client Auth</span>
+            <span class="panel-title" id="cfg-meta-title">SPIRE · Trust Domain &amp; Workload Attestation</span>
             <span class="stage-pill ok">active</span>
           </div>
-          <table class="kv-list" id="cfg-kc-kv">
-            <tbody><tr><td colspan="2" class="mono-dim">Loading…</td></tr></tbody>
-          </table>
+          <div style="flex:1;min-height:0;overflow:auto;">
+            <table class="kv-list" id="cfg-meta-kv">
+              <tbody><tr><td colspan="2" class="mono-dim">Loading…</td></tr></tbody>
+            </table>
+          </div>
         </div>
 
         <div class="panel">
           <div class="panel-bar">
-            <span class="panel-title">SPIRE · Trust Domain &amp; Workload Attestation</span>
-            <span class="stage-pill ok">active</span>
-          </div>
-          <table class="kv-list" id="cfg-spiffe-kv">
-            <tbody><tr><td colspan="2" class="mono-dim">Loading…</td></tr></tbody>
-          </table>
-        </div>
-
-        <!-- Row 2: Equal-height Monaco JSON panels -->
-        <div class="panel">
-          <div class="panel-bar">
-            <div class="sub-tabs" data-scope="cfg" data-target="kc">
-              <button class="sub-tab active" data-mode="jwks" type="button">JWKS Keys</button>
-              <button class="sub-tab" data-mode="discovery" type="button">OIDC Discovery</button>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span class="panel-title" id="cfg-doc-title" style="display:none;">&gt;_ SPIFFE Trust Bundle (JWKS + X.509)</span>
+              <div class="sub-tabs" id="cfg-doc-subtabs" style="display:none;"></div>
             </div>
-            <button class="icon-btn" id="cfg-copy-kc" type="button">Copy JSON</button>
+            <button class="icon-btn" id="cfg-copy-doc" type="button">Copy</button>
           </div>
-          <div id="cfg-kc-json-wrap" class="monaco-host h-lg"></div>
-        </div>
-
-        <div class="panel">
-          <div class="panel-bar">
-            <span class="panel-title">&gt;_ SPIFFE Trust Bundle (JWKS + X.509)</span>
-            <button class="icon-btn" id="cfg-copy-spiffe" type="button">Copy JSON</button>
-          </div>
-          <div id="cfg-spiffe-json-wrap" class="monaco-host h-lg"></div>
+          <div id="cfg-doc-json-wrap" class="monaco-host h-lg"></div>
         </div>
       </div>
     </section>
@@ -1082,22 +1222,28 @@
           <span id="drawer-title-text">Request #1 Snapshot</span>
           <span class="pill mono" id="drawer-meta-pill"></span>
         </div>
-        <button class="drawer-close" id="btn-close-inspect" type="button" aria-label="Close">×</button>
+        <div class="actions" style="gap:8px;">
+          <button class="btn" id="btn-export-tx" type="button" title="Download full request trace, JWTs, DPoP proofs &amp; trust snapshot as JSON">Export JSON</button>
+          <button class="drawer-close" id="btn-close-inspect" type="button" aria-label="Close">×</button>
+        </div>
       </div>
 
       <div class="drawer-bar">
         <div class="segmented" role="tablist">
-          <button class="seg-btn active" id="snap-tab-svid" type="button" role="tab">
+          <button class="seg-btn active" id="snap-tab-flow" type="button" role="tab">
+            Flow <span class="badge">diagram</span>
+          </button>
+          <button class="seg-btn" id="snap-tab-svid" type="button" role="tab">
             1 · SPIFFE SVID <span class="badge">snapshot</span>
           </button>
           <button class="seg-btn" id="snap-tab-kc" type="button" role="tab">
             2 · Keycloak JWT <span class="badge">issued</span>
           </button>
-          <button class="seg-btn" type="button" role="tab" disabled title="Permguard Authority Plane coming soon">
-            3 · Permguard JWT <span class="badge">soon</span>
+          <button class="seg-btn" id="snap-tab-pg-jwt" type="button" role="tab">
+            3 · Permguard JWT <span class="badge">DPoP</span>
           </button>
-          <button class="seg-btn" type="button" role="tab" disabled title="Permguard Data Plane coming soon">
-            4 · Permguard Result <span class="badge">soon</span>
+          <button class="seg-btn" id="snap-tab-pg-res" type="button" role="tab">
+            4 · Permguard Result <span class="badge">PDP</span>
           </button>
           <button class="seg-btn" id="snap-tab-trust" type="button" role="tab">
             Trust Snapshot <span class="badge">JWKS / Bundle</span>
@@ -1107,6 +1253,54 @@
       </div>
 
       <div class="drawer-body">
+        <!-- FLOW DIAGRAM VIEW (Permguard Admin style) -->
+        <div id="snap-flow-view" class="flow-diagram-wrap" style="display:none;">
+          <div class="flow-canvas">
+            <svg class="flow-svg" id="flow-svg" viewBox="0 0 940 306" xmlns="http://www.w3.org/2000/svg"></svg>
+          </div>
+          <div class="flow-detail-card">
+            <div class="panel" style="flex:1;min-height:0;display:flex;flex-direction:column;">
+              <div class="panel-bar">
+                <span class="panel-title" id="flow-detail-title">Select any hop in the diagram above to inspect what was sent &amp; returned</span>
+                <div class="actions" style="gap:6px;">
+                  <div class="segmented" id="flow-calls-bar" style="display:none;"></div>
+                  <button class="icon-btn" id="flow-open-tab-btn" type="button">Open full inspector →</button>
+                </div>
+              </div>
+              <div style="padding:12px 14px;flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;overflow:hidden;">
+                <div id="flow-detail-summary" style="font-size:12.5px;color:var(--text-muted);flex-shrink:0;"></div>
+                <div class="flow-detail-grid">
+                  <div class="panel" style="display:flex;flex-direction:column;min-height:0;">
+                    <div class="panel-bar">
+                      <div style="display:flex;align-items:center;gap:8px;">
+                        <span class="panel-title" id="flow-left-title">Request</span>
+                        <div class="sub-tabs" id="flow-req-mode-tabs" style="display:none;">
+                          <button class="sub-tab active" data-fmode="curl" type="button">curl</button>
+                          <button class="sub-tab" data-fmode="http" type="button">Headers &amp; Body</button>
+                        </div>
+                      </div>
+                      <button class="icon-btn" id="flow-copy-left" type="button">Copy</button>
+                    </div>
+                    <div id="flow-left-json" class="monaco-host" style="flex:1;min-height:0;"></div>
+                  </div>
+                  <div class="panel" style="display:flex;flex-direction:column;min-height:0;">
+                    <div class="panel-bar">
+                      <span class="panel-title" id="flow-right-title">Response</span>
+                      <button class="icon-btn" id="flow-copy-right" type="button">Copy</button>
+                    </div>
+                    <div id="flow-right-json" class="monaco-host" style="flex:1;min-height:0;"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Optional sub-bar for Stage 3 (Access Token vs DPoP Proof) & Stage 4 (PDP Req/Res vs DPoP Proof) -->
+        <div id="snap-stage-subbar" style="display:none;align-items:center;justify-content:space-between;gap:10px;flex-shrink:0;">
+          <div class="segmented" id="snap-stage-subtabs"></div>
+        </div>
+
         <div class="debugger" id="snap-debugger-view">
           <div class="left-col">
             <h2 class="col-heading"><span>Encoded Token</span></h2>
@@ -1158,7 +1352,25 @@
           </div>
         </div>
 
-        <!-- Trust Snapshot view inside Request Drawer (SPIFFE Bundle / Keycloak JWKS / OIDC Discovery) -->
+        <!-- Stage 4: Permguard PDP Decision view (Request + Response side-by-side) -->
+        <div id="snap-decision-view" style="display:none;flex:1;min-height:0;grid-template-columns:1fr 1fr;gap:16px;align-items:stretch;">
+          <div class="panel" style="display:flex;flex-direction:column;min-height:0;">
+            <div class="panel-bar">
+              <span class="panel-title">&gt;_ PDP Evaluation Request</span>
+              <button class="icon-btn" id="snap-copy-dec-req" type="button">Copy JSON</button>
+            </div>
+            <div id="snap-dec-req-json" class="monaco-host" style="flex:1;min-height:0;"></div>
+          </div>
+          <div class="panel" style="display:flex;flex-direction:column;min-height:0;">
+            <div class="panel-bar">
+              <span class="panel-title">&gt;_ PDP Evaluation Response</span>
+              <button class="icon-btn" id="snap-copy-dec-res" type="button">Copy JSON</button>
+            </div>
+            <div id="snap-dec-res-json" class="monaco-host" style="flex:1;min-height:0;"></div>
+          </div>
+        </div>
+
+        <!-- Trust Snapshot view inside Request Drawer (SPIFFE Bundle / Keycloak JWKS / OIDC Discovery / Permguard JWKS) -->
         <div id="snap-trust-view" style="display:none;flex:1;min-height:0;flex-direction:column;">
           <div class="panel" style="flex:1;min-height:0;display:flex;flex-direction:column;">
             <div class="panel-bar">
@@ -1166,6 +1378,7 @@
                 <button class="sub-tab active" data-mode="spiffe_bundle" type="button">SPIFFE Trust Bundle</button>
                 <button class="sub-tab" data-mode="keycloak_jwks" type="button">Keycloak JWKS</button>
                 <button class="sub-tab" data-mode="keycloak_discovery" type="button">OIDC Discovery</button>
+                <button class="sub-tab" data-mode="permguard_jwks" type="button">Permguard JWKS</button>
               </div>
               <button class="icon-btn" id="snap-copy-trust" type="button">Copy JSON</button>
             </div>
@@ -1194,11 +1407,11 @@
           <button class="seg-btn" id="diff-tab-kc" type="button" role="tab">
             2 · Keycloak JWT <span class="badge">issued</span>
           </button>
-          <button class="seg-btn" type="button" role="tab" disabled title="Permguard Authority Plane coming soon">
-            3 · Permguard JWT <span class="badge">soon</span>
+          <button class="seg-btn" id="diff-tab-pg-jwt" type="button" role="tab">
+            3 · Permguard JWT <span class="badge">DPoP</span>
           </button>
-          <button class="seg-btn" type="button" role="tab" disabled title="Permguard Data Plane coming soon">
-            4 · Permguard Result <span class="badge">soon</span>
+          <button class="seg-btn" id="diff-tab-pg-res" type="button" role="tab">
+            4 · Permguard Result <span class="badge">PDP</span>
           </button>
           <button class="seg-btn" id="diff-tab-trust" type="button" role="tab">
             Trust Snapshot <span class="badge">JWKS / Bundle</span>
@@ -1224,6 +1437,7 @@
               <button class="sub-tab active" data-mode="spiffe_bundle" type="button">SPIFFE Trust Bundle</button>
               <button class="sub-tab" data-mode="keycloak_jwks" type="button">Keycloak JWKS</button>
               <button class="sub-tab" data-mode="keycloak_discovery" type="button">OIDC Discovery</button>
+              <button class="sub-tab" data-mode="permguard_jwks" type="button">Permguard JWKS</button>
             </div>
           </div>
           <div id="monaco-diff-host" class="monaco-host h-diff"></div>
@@ -1251,6 +1465,12 @@
       resource_access: "Keycloak Client Roles",
       preferred_username: "Keycloak service account username",
       spiffe_id: "Authenticated workload SPIFFE ID (custom Keycloak protocol mapper)",
+      cnf: "Confirmation claim (DPoP key thumbprint jkt bound to this token)",
+      htm: "DPoP HTTP method of the bound request",
+      htu: "DPoP HTTP target URI of the bound request",
+      ath: "DPoP Access Token Hash (base64url SHA-256 of the Permguard JWT)",
+      nonce: "Server-issued DPoP anti-replay nonce",
+      jwk: "Client ephemeral public JWK proving possession of the DPoP key",
     };
 
     const state = {
@@ -1261,7 +1481,12 @@
       transactions: [],
       inspectedTxId: null,
       compareIds: [],
-      snapStage: "svid", // always opens at SPIFFE SVID
+      snapStage: "flow", // opens at interactive Flow diagram
+      flowHop: 1,        // 1=SVID, 2=Keycloak, 3=Permguard Auth+DPoP, 4=Permguard PDP+DPoP, 5=Trust
+      flowCallIdx: 0,    // selected wire call within the hop (e.g. 400 nonce challenge vs 200 OK)
+      flowReqMode: "curl", // "curl" | "http"
+      snapPgJwtSub: "token", // "token" | "dpop"
+      snapPgResSub: "pdp",   // "pdp" | "dpop"
       snapTrustDoc: "spiffe_bundle",
       snapHeaderMode: "json",
       snapPayloadMode: "json",
@@ -1269,7 +1494,9 @@
       diffTrustDoc: "spiffe_bundle",
       diffSideBySide: true,
       configData: null,
+      cfgTab: "spiffe",
       cfgKcMode: "jwks",
+      cfgPgMode: "jwks",
       nextTxId: 1,
     };
 
@@ -1284,9 +1511,8 @@
     let diffEditor = null;
     let pendingDiff = null;
 
-    function setJsonEditor(hostId, obj) {
-      const text = obj ? JSON.stringify(obj, null, 2) : "";
-      pendingText[hostId] = text;
+    function setCodeEditor(hostId, text, language = "json") {
+      pendingText[hostId] = { text: text || "", language };
       const host = $(hostId);
       if (!host) return;
       if (!monacoReady) {
@@ -1296,11 +1522,12 @@
       if (!editors[hostId]) {
         host.innerHTML = "";
         editors[hostId] = monaco.editor.create(host, {
-          value: text,
-          language: "json",
+          value: text || "",
+          language,
           theme: "permguard-dark",
           readOnly: true,
           automaticLayout: true,
+          wordWrap: language === "shell" ? "on" : "off",
           minimap: { enabled: false },
           scrollBeyondLastLine: false,
           fontSize: 12.5,
@@ -1312,10 +1539,21 @@
           padding: { top: 10, bottom: 10 },
           overviewRulerLanes: 0,
         });
-      } else if (editors[hostId].getValue() !== text) {
-        editors[hostId].setValue(text);
+      } else {
+        const model = editors[hostId].getModel();
+        if (model && model.getLanguageId() !== language) {
+          monaco.editor.setModelLanguage(model, language);
+        }
+        editors[hostId].updateOptions({ wordWrap: language === "shell" ? "on" : "off" });
+        if (editors[hostId].getValue() !== (text || "")) {
+          editors[hostId].setValue(text || "");
+        }
       }
       setTimeout(() => editors[hostId] && editors[hostId].layout(), 0);
+    }
+
+    function setJsonEditor(hostId, obj) {
+      setCodeEditor(hostId, obj ? JSON.stringify(obj, null, 2) : "", "json");
     }
 
     function setDiffContent(leftObj, rightObj) {
@@ -1382,8 +1620,8 @@
           },
         });
         monacoReady = true;
-        Object.entries(pendingText).forEach(([id, txt]) => {
-          try { setJsonEditor(id, txt ? JSON.parse(txt) : null); } catch (_) {}
+        Object.entries(pendingText).forEach(([id, entry]) => {
+          try { setCodeEditor(id, entry.text, entry.language); } catch (_) {}
         });
         if (pendingDiff) {
           try { setDiffContent(JSON.parse(pendingDiff.leftText), JSON.parse(pendingDiff.rightText)); } catch (_) {}
@@ -1395,7 +1633,21 @@
     // Helpers
     // -------------------------------------------------------------------------
     function escapeHtml(str) {
-      return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    const COPY_ICON = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
+    const CHECK_ICON = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
+
+    function copyBtnHtml(value, title = "Copy") {
+      return `<button class="copy-mini" type="button" title="${escapeHtml(title)}" data-copy="${escapeHtml(value)}">${COPY_ICON}</button>`;
+    }
+
+    function kvRowHtml(label, value, copyable = true) {
+      const valHtml = copyable
+        ? `<div class="kv-v-wrap"><span>${escapeHtml(value)}</span>${copyBtnHtml(value, "Copy " + label)}</div>`
+        : escapeHtml(value);
+      return `<tr><td class="kv-k">${escapeHtml(label)}</td><td class="kv-v">${valHtml}</td></tr>`;
     }
 
     function formatEpoch(sec) {
@@ -1429,9 +1681,10 @@
         if ((k === "exp" || k === "iat" || k === "nbf") && typeof v === "number") {
           desc = `${desc ? desc + " · " : ""}${formatEpoch(v)}`;
         }
+        const rawVal = typeof v === "object" && v !== null ? JSON.stringify(v) : String(v);
         return `<tr>
           <td class="claim-key">${escapeHtml(k)}</td>
-          <td class="claim-val">${valHtml}${desc ? `<span class="claim-desc">${escapeHtml(desc)}</span>` : ""}</td>
+          <td class="claim-val"><div class="kv-v-wrap"><div>${valHtml}${desc ? `<span class="claim-desc">${escapeHtml(desc)}</span>` : ""}</div>${copyBtnHtml(rawVal, "Copy " + k)}</div></td>
         </tr>`;
       }).join("");
       return `<table class="claims-table"><tbody>${rows}</tbody></table>`;
@@ -1456,8 +1709,12 @@
         }
       }
       const tx = findTx(state.inspectedTxId);
-      if (tx) {
-        const payload = state.snapStage === "kc" ? tx.keycloak.payload : tx.svid.payload;
+      if (tx && (state.snapStage === "svid" || state.snapStage === "kc" || state.snapStage === "pg_jwt")) {
+        const payload = state.snapStage === "kc"
+          ? tx.keycloak.payload
+          : state.snapStage === "pg_jwt"
+            ? tx.permguard_jwt.payload
+            : tx.svid.payload;
         const secs = remainingSecs(payload);
         if (secs != null) {
           $("snap-ttl-label").textContent = secs > 0 ? `TTL ~${secs}s` : `expired ${Math.abs(secs)}s ago`;
@@ -1472,8 +1729,12 @@
       const s = state.liveSvid;
       if (!s) return;
       $("meta-spiffe-id").textContent = s.spiffe_id;
+      $("copy-meta-spiffe").dataset.copy = s.spiffe_id;
       $("meta-trust-domain").textContent = s.trust_domain;
-      $("meta-x509-serial").textContent = s.x509 ? s.x509.serial.slice(0, 14) + "…" : "—";
+      $("copy-meta-td").dataset.copy = s.trust_domain;
+      const fullSerial = s.x509 ? s.x509.serial : "";
+      $("meta-x509-serial").textContent = fullSerial ? fullSerial.slice(0, 10) + "…" : "—";
+      $("copy-meta-serial").dataset.copy = fullSerial;
       $("live-encoded-box").innerHTML = renderEncoded(s.token);
       $("live-status-list").innerHTML = `
         <div class="status-row">✓ Valid JWT-SVID</div>
@@ -1522,6 +1783,18 @@
         const svidIat = tx.svid.payload && tx.svid.payload.iat ? shortTime(new Date(tx.svid.payload.iat * 1000)) : "";
         const kcJti = tx.keycloak.payload && tx.keycloak.payload.jti ? tx.keycloak.payload.jti.slice(-8) : "jwt";
         const kcOk = tx.keycloak.signature_verified;
+        const pgJwt = tx.permguard_jwt;
+        const pgJti = pgJwt && pgJwt.payload && pgJwt.payload.jti ? String(pgJwt.payload.jti).slice(-8) : "dpop";
+        const pgOk = pgJwt && pgJwt.signature_verified;
+        const pgRes = tx.permguard_result;
+        const decPermit = pgRes && pgRes.decision === true;
+        const rejectedByDpop = Boolean(pgRes && pgRes.rejected_by_dpop);
+        const pgAction = (pgRes && pgRes.action) || "read";
+        const resPill = rejectedByDpop
+          ? `<span class="stage-pill err">✕ 401 DPoP REJECTED</span>`
+          : decPermit
+            ? `<span class="stage-pill ok">✓ PERMIT · ${escapeHtml(pgAction)}</span>`
+            : `<span class="stage-pill err">✕ DENY · ${escapeHtml(pgAction)}</span>`;
         return `<tr class="${isSel ? "selected" : ""}" data-tx-id="${tx.id}">
           <td onclick="event.stopPropagation()">
             <input type="checkbox" class="tx-check" data-check-id="${tx.id}" ${isChecked ? "checked" : ""} ${disableCheck ? "disabled" : ""} aria-label="Select Request #${tx.id} for compare" />
@@ -1530,8 +1803,8 @@
           <td class="mono-dim">${escapeHtml(tx.time)}</td>
           <td><span class="stage-pill ok">✓ ${escapeHtml(svidKid)}… · iat ${escapeHtml(svidIat)}</span></td>
           <td><span class="stage-pill ${kcOk ? "ok" : "err"}">${kcOk ? "✓" : "⚠"} ${escapeHtml(tx.keycloak.header.alg)} · …${escapeHtml(kcJti)}</span></td>
-          <td><span class="stage-pill disabled">— coming soon</span></td>
-          <td><span class="stage-pill disabled">— coming soon</span></td>
+          <td><span class="stage-pill ${pgOk ? "ok" : "err"}">${pgOk ? "✓" : "⚠"} ${pgJwt ? escapeHtml(pgJwt.header.alg) : "?"} · …${escapeHtml(pgJti)}</span></td>
+          <td>${resPill}</td>
           <td class="mono-dim">${tx.durationMs} ms</td>
         </tr>`;
       }).join("");
@@ -1555,7 +1828,8 @@
 
     function openInspectDrawer(txId) {
       state.inspectedTxId = txId;
-      state.snapStage = "svid"; // Always start at SPIFFE SVID
+      state.snapStage = "flow";
+      state.flowHop = 1;
       $("inspect-backdrop").classList.add("open");
       renderRequestsTable();
       renderInspectDrawer();
@@ -1567,19 +1841,297 @@
       renderRequestsTable();
     }
 
+    function renderFlowDiagram(tx) {
+      const hop = state.flowHop;
+      const kcOk = tx.keycloak && tx.keycloak.signature_verified;
+      const pgOk = tx.permguard_jwt && tx.permguard_jwt.signature_verified;
+      const permit = tx.permguard_result && tx.permguard_result.decision === true;
+      const rejectedByDpop = Boolean(tx.permguard_result && tx.permguard_result.rejected_by_dpop);
+      const pgAction = (tx.permguard_result && tx.permguard_result.action) || "read";
+      const pdpNodeLabel = rejectedByDpop
+        ? "✕ 401 DPoP REJECTED"
+        : `${permit ? "✓ PERMIT" : "✕ DENY"} · ${escapeHtml(pgAction)}`;
+
+      const hopStatus = (h) => {
+        const calls = (tx.http_trace || []).filter((c) => c.hop === h);
+        return calls.length ? calls.map((c) => c.status).join("→") : "";
+      };
+      const s1 = hopStatus(1), s2 = hopStatus(2), s3 = hopStatus(3), s4 = hopStatus(4);
+
+      const svg = $("flow-svg");
+      svg.innerHTML = `
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#6b6b82"/>
+          </marker>
+          <marker id="arr-active" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#c084fc"/>
+          </marker>
+          <marker id="arr-trust" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+            <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#7c63a8"/>
+          </marker>
+        </defs>
+
+        <!-- Dashed Trust-Bundle / JWKS Verification Edges (top row) -->
+        <path class="flow-edge trust ${hop === 5 ? "active" : ""}" data-hop="5"
+          d="M 290 56 L 348 56" marker-end="url(#arr-trust)" />
+        <path class="flow-edge trust ${hop === 5 ? "active" : ""}" data-hop="5"
+          d="M 548 56 L 606 56" marker-end="url(#arr-trust)" />
+        <g class="flow-pill-g ${hop === 5 ? "active" : ""}" data-hop="5">
+          <rect class="flow-pill-bg" x="294" y="26" width="50" height="20"/>
+          <text x="319" y="40" text-anchor="middle" fill="#a78bfa" font-size="9.5" font-family="ui-monospace, monospace">Bundle</text>
+        </g>
+        <g class="flow-pill-g ${hop === 5 ? "active" : ""}" data-hop="5">
+          <rect class="flow-pill-bg" x="552" y="26" width="50" height="20"/>
+          <text x="577" y="40" text-anchor="middle" fill="#a78bfa" font-size="9.5" font-family="ui-monospace, monospace">JWKS</text>
+        </g>
+
+        <!-- Orthogonal Request Flow Edges (demo-api -> 1, 2, 3, 4) with generous 44px lane spacing -->
+        <!-- Hop 1: demo-api <-> SPIRE -->
+        <path class="flow-edge ${hop === 1 ? "active" : ""}" data-hop="1"
+          d="M 105 156 L 105 132 Q 105 122 115 122 L 180 122 Q 190 122 190 112 L 190 96"
+          marker-end="${hop === 1 ? "url(#arr-active)" : "url(#arr)"}" />
+
+        <!-- Hop 2: demo-api -> Keycloak -->
+        <path class="flow-edge ${hop === 2 ? "active" : ""}" data-hop="2"
+          d="M 194 178 L 438 178 Q 448 178 448 168 L 448 96"
+          marker-end="${hop === 2 ? "url(#arr-active)" : "url(#arr)"}" />
+
+        <!-- Hop 3: demo-api -> Permguard Authority -->
+        <path class="flow-edge ${hop === 3 ? "active" : ""}" data-hop="3"
+          d="M 194 222 L 690 222 Q 700 222 700 212 L 700 96"
+          marker-end="${hop === 3 ? "url(#arr-active)" : "url(#arr)"}" />
+
+        <!-- Hop 4: demo-api -> Permguard Data Plane -->
+        <path class="flow-edge ${hop === 4 ? "active" : ""}" data-hop="4"
+          d="M 194 266 L 724 266"
+          marker-end="${hop === 4 ? "url(#arr-active)" : "url(#arr)"}" />
+
+        <!-- Hop Pills (clickable, zero overlap, showing every wire round-trip) -->
+        <g class="flow-pill-g ${hop === 1 ? "active" : ""}" data-hop="1">
+          <rect class="flow-pill-bg" x="44" y="110" width="168" height="23"/>
+          <text x="128" y="125" text-anchor="middle" fill="#ececf1" font-size="10.5" font-family="ui-monospace, monospace">1 · JWT-SVID${s1 ? ` · ${s1}` : ""}</text>
+        </g>
+        <g class="flow-pill-g ${hop === 2 ? "active" : ""}" data-hop="2">
+          <rect class="flow-pill-bg" x="212" y="166" width="212" height="23"/>
+          <text x="318" y="181" text-anchor="middle" fill="#ececf1" font-size="10.5" font-family="ui-monospace, monospace">2 · jwt-spiffe${s2 ? ` · ${s2}` : ""}</text>
+        </g>
+        <g class="flow-pill-g ${hop === 3 ? "active" : ""}" data-hop="3">
+          <rect class="flow-pill-bg" x="408" y="210" width="264" height="23"/>
+          <text x="540" y="225" text-anchor="middle" fill="#ececf1" font-size="10.5" font-family="ui-monospace, monospace">3 · jwt-bearer + DPoP${s3 ? ` · ${s3}` : ""}</text>
+        </g>
+        <g class="flow-pill-g ${hop === 4 ? "active" : ""}" data-hop="4">
+          <rect class="flow-pill-bg" x="408" y="254" width="264" height="23"/>
+          <text x="540" y="269" text-anchor="middle" fill="#ececf1" font-size="10.5" font-family="ui-monospace, monospace">4 · DPoP + ath → PDP${s4 ? ` · ${s4}` : ""}</text>
+        </g>
+
+        <!-- TOP ROW NODES: Trust Infrastructure -->
+        <g class="flow-node ${hop === 1 ? "active" : ""}" data-hop="1">
+          <rect class="flow-node-rect" x="90" y="18" width="200" height="76"/>
+          <circle cx="272" cy="36" r="4.5" fill="#34d399"/>
+          <text x="106" y="41" fill="#ececf1" font-size="13" font-weight="600">SPIRE Agent / Server</text>
+          <text x="106" y="60" fill="#9393a3" font-size="11" font-family="ui-monospace, monospace">permguard.demo</text>
+          <text x="106" y="78" fill="#6b6b7b" font-size="10" font-family="ui-monospace, monospace">unix:uid:10002 · ES256</text>
+        </g>
+
+        <g class="flow-node ${hop === 2 ? "active" : ""}" data-hop="2">
+          <rect class="flow-node-rect" x="348" y="18" width="200" height="76"/>
+          <circle cx="530" cy="36" r="4.5" fill="${kcOk ? "#34d399" : "#f87171"}"/>
+          <text x="364" y="41" fill="#ececf1" font-size="13" font-weight="600">Keycloak 26.5</text>
+          <text x="364" y="60" fill="#9393a3" font-size="11" font-family="ui-monospace, monospace">realm: permguard-demo</text>
+          <text x="364" y="78" fill="#6b6b7b" font-size="10" font-family="ui-monospace, monospace">HTTPS :8443 · RS256</text>
+        </g>
+
+        <g class="flow-node ${hop === 3 ? "active" : ""}" data-hop="3">
+          <rect class="flow-node-rect" x="606" y="18" width="208" height="76"/>
+          <circle cx="796" cy="36" r="4.5" fill="${pgOk ? "#34d399" : "#f87171"}"/>
+          <text x="622" y="41" fill="#ececf1" font-size="13" font-weight="600">Permguard Authority</text>
+          <text x="622" y="60" fill="#9393a3" font-size="11" font-family="ui-monospace, monospace">OIDC + DPoP (:8443)</text>
+          <text x="622" y="78" fill="#6b6b7b" font-size="10" font-family="ui-monospace, monospace">EdDSA · at+jwt (cnf.jkt)</text>
+        </g>
+
+        <!-- BOTTOM ROW NODES: Caller & PDP -->
+        <g class="flow-node" data-hop="1">
+          <rect class="flow-node-rect" x="16" y="156" width="178" height="136"/>
+          <circle cx="176" cy="176" r="4.5" fill="#34d399"/>
+          <text x="32" y="181" fill="#ececf1" font-size="13" font-weight="600">demo-api</text>
+          <text x="32" y="204" fill="#c4b5fd" font-size="10.5" font-family="ui-monospace, monospace">workload/demo-api</text>
+          <text x="32" y="226" fill="#9393a3" font-size="10" font-family="ui-monospace, monospace">uid: 10002</text>
+          <text x="32" y="248" fill="#9393a3" font-size="10" font-family="ui-monospace, monospace">ephemeral DPoP P-256</text>
+          <text x="32" y="270" fill="#6b6b7b" font-size="10" font-family="ui-monospace, monospace">0 static secrets</text>
+        </g>
+
+        <g class="flow-node ${hop === 4 ? "active" : ""}" data-hop="4">
+          <rect class="flow-node-rect" x="726" y="216" width="198" height="76"/>
+          <circle cx="906" cy="234" r="4.5" fill="${permit ? "#34d399" : "#f87171"}"/>
+          <text x="742" y="239" fill="#ececf1" font-size="13" font-weight="600">Permguard Data Plane</text>
+          <text x="742" y="258" fill="#9393a3" font-size="11" font-family="ui-monospace, monospace">PDP Cedar (:7443)</text>
+          <text x="742" y="276" fill="${permit ? "#34d399" : "#f87171"}" font-size="10.5" font-weight="600" font-family="ui-monospace, monospace">${pdpNodeLabel}</text>
+        </g>
+      `;
+
+      svg.querySelectorAll("[data-hop]").forEach((el) => {
+        el.addEventListener("click", () => {
+          state.flowHop = Number(el.dataset.hop);
+          state.flowCallIdx = 0;
+          renderFlowDiagram(tx);
+        });
+      });
+
+      const hopCalls = (tx.http_trace || []).filter((c) => c.hop === hop);
+      const callsBar = $("flow-calls-bar");
+      const reqModeTabs = $("flow-req-mode-tabs");
+
+      let title, summary, targetTab;
+      if (hop === 1) {
+        title = "Hop 1 · SPIRE Workload Attestation → SPIFFE JWT-SVID";
+        summary = "Kernel SO_PEERCRED attests demo-api (unix:uid:10002) on the local Unix socket; SPIRE issues a short-lived ES256 JWT-SVID targeted at Keycloak.";
+        targetTab = "svid";
+      } else if (hop === 2) {
+        title = "Hop 2 · Keycloak Federated Client Auth (jwt-spiffe, no client_secret)";
+        summary = "demo-api posts its SPIFFE JWT-SVID as client_assertion; Keycloak verifies it against SPIRE's JWKS bundle and issues an RS256 Access Token with spiffe_id & roles.";
+        targetTab = "kc";
+      } else if (hop === 3) {
+        title = "Hop 3 · Permguard Authority Plane (OIDC jwt-bearer + DPoP Proof)";
+        summary = "Notice the real RFC 9449 DPoP handshake: if Permguard replies 400 use_dpop_nonce with a DPoP-Nonce header, demo-api re-signs the DPoP proof with that nonce and retries.";
+        targetTab = "pg_jwt";
+      } else if (hop === 4) {
+        title = rejectedByDpop
+          ? "Hop 4 · Stolen Token Simulation (Wrong DPoP Key → HTTP 401)"
+          : `Hop 4 · Permguard Data Plane PDP (action: ${pgAction} → ${permit ? "PERMIT" : "DENY"})`;
+        summary = rejectedByDpop
+          ? "Simulated token theft: demo-api sent the valid Permguard Access Token but signed the DPoP proof with a different EC P-256 key. Data Plane detected the cnf.jkt mismatch and rejected the call with HTTP 401 before evaluating Cedar."
+          : "demo-api sends Authorization: DPoP <permguard_jwt> plus a fresh DPoP header containing ath (SHA-256 of the token); Data Plane verifies both and evaluates the Cedar policy.";
+        targetTab = "pg_res";
+      } else {
+        title = "Trust Verification · SPIRE Bundle → Keycloak JWKS → Permguard JWKS";
+        summary = "Cryptographic trust anchors captured at the exact moment of this request so key rotations can be inspected and diffed.";
+        targetTab = "trust";
+      }
+
+      $("flow-detail-title").textContent = title;
+      $("flow-detail-summary").textContent = summary;
+      $("flow-open-tab-btn").onclick = () => { state.snapStage = targetTab; renderInspectDrawer(); };
+
+      if (hop !== 5 && hopCalls.length > 0) {
+        if (state.flowCallIdx >= hopCalls.length) state.flowCallIdx = 0;
+        callsBar.style.display = "inline-flex";
+        callsBar.innerHTML = hopCalls.map((c, idx) => {
+          const isErr = c.status >= 400;
+          const respBody = c.response && c.response.body;
+          const isNonceChallenge = isErr && JSON.stringify(respBody || "").includes("use_dpop_nonce");
+          const tag = isNonceChallenge ? `${c.status} nonce` : isErr ? `${c.status} err` : `${c.status} OK`;
+          const badgeStyle = isNonceChallenge
+            ? "color:#fbbf24;background:rgba(251,191,36,0.14);"
+            : isErr
+              ? "color:#f87171;background:rgba(248,113,113,0.16);"
+              : "color:#34d399;background:rgba(52,211,153,0.14);";
+          return `<button class="seg-btn ${idx === state.flowCallIdx ? "active" : ""}" data-call-idx="${idx}" type="button">
+            Call #${idx + 1} <span class="badge" style="${badgeStyle}">${tag}</span> ${c.duration_ms}ms
+          </button>`;
+        }).join("");
+        callsBar.querySelectorAll("button[data-call-idx]").forEach((b) => {
+          b.addEventListener("click", () => {
+            state.flowCallIdx = Number(b.dataset.callIdx);
+            renderFlowDiagram(tx);
+          });
+        });
+
+        const call = hopCalls[state.flowCallIdx];
+        reqModeTabs.style.display = "inline-flex";
+        reqModeTabs.querySelectorAll("button[data-fmode]").forEach((b) => {
+          b.classList.toggle("active", b.dataset.fmode === state.flowReqMode);
+          b.onclick = () => { state.flowReqMode = b.dataset.fmode; renderFlowDiagram(tx); };
+        });
+
+        $("flow-left-title").textContent = `Request · ${call.method}`;
+        $("flow-right-title").textContent = `Response · HTTP ${call.status} (${call.duration_ms} ms)`;
+
+        const leftText = state.flowReqMode === "curl" ? call.curl : JSON.stringify(call.request, null, 2);
+        setCodeEditor("flow-left-json", leftText, state.flowReqMode === "curl" ? "shell" : "json");
+        setJsonEditor("flow-right-json", call.response);
+        $("flow-copy-left").onclick = () => copyText(leftText, $("flow-copy-left"));
+        $("flow-copy-right").onclick = () => copyText(JSON.stringify(call.response, null, 2), $("flow-copy-right"));
+      } else {
+        callsBar.style.display = "none";
+        reqModeTabs.style.display = "none";
+        const leftObj = tx.trust_snapshot ? tx.trust_snapshot.spiffe_bundle : {};
+        const rightObj = tx.trust_snapshot ? tx.trust_snapshot.keycloak_jwks : {};
+        $("flow-left-title").textContent = "SPIRE Trust Bundle (verified by Keycloak)";
+        $("flow-right-title").textContent = "Keycloak JWKS (verified by Permguard Authority)";
+        setJsonEditor("flow-left-json", leftObj);
+        setJsonEditor("flow-right-json", rightObj);
+        $("flow-copy-left").onclick = () => copyText(JSON.stringify(leftObj, null, 2), $("flow-copy-left"));
+        $("flow-copy-right").onclick = () => copyText(JSON.stringify(rightObj, null, 2), $("flow-copy-right"));
+      }
+    }
+
     function renderInspectDrawer() {
       const tx = findTx(state.inspectedTxId);
       if (!tx) return;
 
       $("drawer-title-text").textContent = `Request #${tx.id} Snapshot`;
       $("drawer-meta-pill").textContent = `${tx.time} · ${tx.durationMs} ms`;
+      $("snap-tab-flow").classList.toggle("active", state.snapStage === "flow");
       $("snap-tab-svid").classList.toggle("active", state.snapStage === "svid");
       $("snap-tab-kc").classList.toggle("active", state.snapStage === "kc");
+      $("snap-tab-pg-jwt").classList.toggle("active", state.snapStage === "pg_jwt");
+      $("snap-tab-pg-res").classList.toggle("active", state.snapStage === "pg_res");
       $("snap-tab-trust").classList.toggle("active", state.snapStage === "trust");
 
+      const isFlow = state.snapStage === "flow";
       const isTrust = state.snapStage === "trust";
-      $("snap-debugger-view").style.display = isTrust ? "none" : "grid";
+      const isDecisionPdp = state.snapStage === "pg_res" && state.snapPgResSub === "pdp";
+
+      $("snap-flow-view").style.display = isFlow ? "flex" : "none";
+      if (isFlow) {
+        $("snap-stage-subbar").style.display = "none";
+        $("snap-debugger-view").style.display = "none";
+        $("snap-decision-view").style.display = "none";
+        $("snap-trust-view").style.display = "none";
+        $("snap-ttl-label").textContent = "Click any hop to inspect";
+        renderFlowDiagram(tx);
+        return;
+      }
+
+      // Stage 3 & 4 sub-tabs (Access Token vs DPoP Proof / PDP vs DPoP Proof)
+      const subbar = $("snap-stage-subbar");
+      const subtabs = $("snap-stage-subtabs");
+      if (state.snapStage === "pg_jwt") {
+        subbar.style.display = "flex";
+        subtabs.innerHTML = `
+          <button class="seg-btn ${state.snapPgJwtSub === "token" ? "active" : ""}" data-pg-sub="token" type="button">Access Token (at+jwt)</button>
+          <button class="seg-btn ${state.snapPgJwtSub === "dpop" ? "active" : ""}" data-pg-sub="dpop" type="button">DPoP Proof → /token (dpop+jwt)</button>
+        `;
+        subtabs.querySelectorAll("button[data-pg-sub]").forEach((b) => {
+          b.addEventListener("click", () => { state.snapPgJwtSub = b.dataset.pgSub; renderInspectDrawer(); });
+        });
+      } else if (state.snapStage === "pg_res") {
+        subbar.style.display = "flex";
+        subtabs.innerHTML = `
+          <button class="seg-btn ${state.snapPgResSub === "pdp" ? "active" : ""}" data-res-sub="pdp" type="button">PDP Request &amp; Response</button>
+          <button class="seg-btn ${state.snapPgResSub === "dpop" ? "active" : ""}" data-res-sub="dpop" type="button">DPoP Proof → /evaluation (dpop+jwt + ath)</button>
+        `;
+        subtabs.querySelectorAll("button[data-res-sub]").forEach((b) => {
+          b.addEventListener("click", () => { state.snapPgResSub = b.dataset.resSub; renderInspectDrawer(); });
+        });
+      } else {
+        subbar.style.display = "none";
+      }
+
+      $("snap-debugger-view").style.display = (isTrust || isDecisionPdp) ? "none" : "grid";
+      $("snap-decision-view").style.display = isDecisionPdp ? "grid" : "none";
       $("snap-trust-view").style.display = isTrust ? "flex" : "none";
+
+      if (isDecisionPdp) {
+        const res = tx.permguard_result || {};
+        $("snap-ttl-label").textContent = res.rejected_by_dpop
+          ? `401 DPoP REJECTED · ${res.zone}/${res.ledger}`
+          : `${res.decision ? "PERMIT" : "DENY"} (${res.action || "read"}) · ${res.zone}/${res.ledger}`;
+        setJsonEditor("snap-dec-req-json", res.request || {});
+        setJsonEditor("snap-dec-res-json", res.response || {});
+        return;
+      }
 
       if (isTrust) {
         $("snap-ttl-label").textContent = "Captured at " + tx.time;
@@ -1602,6 +2154,51 @@
           <div class="status-row">✓ Valid JWT (Request #${tx.id})</div>
           ${sigRow}
           <div class="status-row muted">Authenticated via <code>${escapeHtml(kc.client_assertion_type)}</code></div>
+        `;
+      } else if (state.snapStage === "pg_jwt" && state.snapPgJwtSub === "dpop") {
+        const dp = tx.permguard_jwt && tx.permguard_jwt.dpop_proof;
+        headerObj = dp ? dp.header : {};
+        payloadObj = dp ? dp.payload : {};
+        $("snap-panel-title").textContent = ">_ DPoP Proof JWT sent to /authority/v1/token";
+        $("snap-encoded-box").innerHTML = dp ? renderEncoded(dp.token) : "";
+        $("snap-status-list").innerHTML = `
+          <div class="status-row">✓ Signed with demo-api ephemeral EC P-256 key (ES256)</div>
+          <div class="status-row">✓ Sent in HTTP header <code>DPoP</code> → <code>POST /authority/v1/token</code></div>
+          <div class="status-row muted">Public key thumbprint bound to Permguard JWT <code>cnf.jkt</code></div>
+        `;
+      } else if (state.snapStage === "pg_res" && state.snapPgResSub === "dpop") {
+        const dp = tx.permguard_result && tx.permguard_result.dpop_proof;
+        const wrongKey = Boolean(tx.permguard_result && tx.permguard_result.rejected_by_dpop);
+        headerObj = dp ? dp.header : {};
+        payloadObj = dp ? dp.payload : {};
+        $("snap-panel-title").textContent = wrongKey
+          ? ">_ Stolen-Token DPoP Proof (WRONG EC P-256 key)"
+          : ">_ DPoP Proof JWT sent to /access/v1/evaluation";
+        $("snap-encoded-box").innerHTML = dp ? renderEncoded(dp.token) : "";
+        $("snap-status-list").innerHTML = wrongKey
+          ? `
+            <div class="status-row warn">⚠ Signed with a DIFFERENT EC P-256 key (thumbprint ≠ cnf.jkt)</div>
+            <div class="status-row warn">✕ Permguard Data Plane rejected this stolen token with HTTP 401</div>
+            <div class="status-row muted">Sender-constrained DPoP prevents replay even if the Access Token leaks</div>
+          `
+          : `
+            <div class="status-row">✓ Signed with same EC P-256 key matching <code>cnf.jkt</code> (ES256)</div>
+            <div class="status-row">✓ Includes <code>ath</code> (SHA-256 hash of Permguard Access Token)</div>
+            <div class="status-row muted">Sent in HTTP header <code>DPoP</code> alongside <code>Authorization: DPoP …</code></div>
+          `;
+      } else if (state.snapStage === "pg_jwt") {
+        const pg = tx.permguard_jwt;
+        headerObj = pg.header;
+        payloadObj = pg.payload;
+        $("snap-panel-title").textContent = ">_ Permguard Authority DPoP JWT";
+        $("snap-encoded-box").innerHTML = renderEncoded(pg.access_token);
+        const sigRow = pg.signature_verified
+          ? `<div class="status-row">✓ Signature Verified (Permguard Authority JWKS${pg.jwks_kid ? ` · kid ${escapeHtml(pg.jwks_kid)}` : ""})</div>`
+          : `<div class="status-row warn">⚠ Signature verification failed against Permguard JWKS</div>`;
+        $("snap-status-list").innerHTML = `
+          <div class="status-row">✓ Valid DPoP-bound Permguard JWT (cnf.jkt)</div>
+          ${sigRow}
+          <div class="status-row muted">Resource: <code>${escapeHtml(pg.resource)}</code></div>
         `;
       } else {
         const s = tx.svid;
@@ -1648,10 +2245,14 @@
     function extractStageObj(tx, stage) {
       if (stage === "svid") return { header: tx.svid.header, payload: tx.svid.payload };
       if (stage === "kc") return { header: tx.keycloak.header, payload: tx.keycloak.payload };
+      if (stage === "pg_jwt") return tx.permguard_jwt ? { header: tx.permguard_jwt.header, payload: tx.permguard_jwt.payload, dpop_proof: tx.permguard_jwt.dpop_proof ? { header: tx.permguard_jwt.dpop_proof.header, payload: tx.permguard_jwt.dpop_proof.payload } : null } : {};
+      if (stage === "pg_res") return tx.permguard_result ? { request: tx.permguard_result.request, response: tx.permguard_result.response, dpop_proof: tx.permguard_result.dpop_proof ? { header: tx.permguard_result.dpop_proof.header, payload: tx.permguard_result.dpop_proof.payload } : null } : {};
       if (stage === "trust") return tx.trust_snapshot ? (tx.trust_snapshot[state.diffTrustDoc] || {}) : {};
       return {
         spiffe_svid: { header: tx.svid.header, payload: tx.svid.payload },
         keycloak_jwt: { header: tx.keycloak.header, payload: tx.keycloak.payload },
+        permguard_jwt: tx.permguard_jwt ? { header: tx.permguard_jwt.header, payload: tx.permguard_jwt.payload } : {},
+        permguard_result: tx.permguard_result || {},
         trust_snapshot: tx.trust_snapshot || {},
       };
     }
@@ -1662,19 +2263,24 @@
       const txB = findTx(idB);
       if (!txA || !txB) return;
 
+      const leftObj = extractStageObj(txA, state.diffStage);
+      const rightObj = extractStageObj(txB, state.diffStage);
+
       $("compare-title-text").textContent = `Compare Request #${txA.id} vs Request #${txB.id}`;
-      $("diff-left-label").innerHTML = `<span>Original · <strong>Request #${txA.id}</strong></span><span>${escapeHtml(txA.time)}</span>`;
-      $("diff-right-label").innerHTML = `<span>Modified · <strong>Request #${txB.id}</strong></span><span>${escapeHtml(txB.time)}</span>`;
+      $("diff-left-label").innerHTML = `<span>Original · <strong>Request #${txA.id}</strong> <span class="mono-dim">${escapeHtml(txA.time)}</span></span>${copyBtnHtml(JSON.stringify(leftObj, null, 2), "Copy Original JSON")}`;
+      $("diff-right-label").innerHTML = `<span>Modified · <strong>Request #${txB.id}</strong> <span class="mono-dim">${escapeHtml(txB.time)}</span></span>${copyBtnHtml(JSON.stringify(rightObj, null, 2), "Copy Modified JSON")}`;
 
       $("diff-tab-svid").classList.toggle("active", state.diffStage === "svid");
       $("diff-tab-kc").classList.toggle("active", state.diffStage === "kc");
+      $("diff-tab-pg-jwt").classList.toggle("active", state.diffStage === "pg_jwt");
+      $("diff-tab-pg-res").classList.toggle("active", state.diffStage === "pg_res");
       $("diff-tab-trust").classList.toggle("active", state.diffStage === "trust");
       $("diff-tab-full").classList.toggle("active", state.diffStage === "full");
       $("diff-trust-subbar").style.display = state.diffStage === "trust" ? "flex" : "none";
       $("diff-mode-side").classList.toggle("active", state.diffSideBySide);
       $("diff-mode-inline").classList.toggle("active", !state.diffSideBySide);
 
-      setDiffContent(extractStageObj(txA, state.diffStage), extractStageObj(txB, state.diffStage));
+      setDiffContent(leftObj, rightObj);
     }
 
     function renderConfig() {
@@ -1682,29 +2288,75 @@
       if (!cfg) return;
       const kc = cfg.keycloak;
       const sp = cfg.spiffe;
+      const pg = cfg.permguard || {};
 
-      $("cfg-kc-kv").innerHTML = `<tbody>
-        <tr><td class="kv-k">Realm</td><td class="kv-v">${escapeHtml(kc.realm)}</td></tr>
-        <tr><td class="kv-k">Issuer</td><td class="kv-v">${escapeHtml(kc.issuer)}</td></tr>
-        <tr><td class="kv-k">JWKS Endpoint</td><td class="kv-v">${escapeHtml(kc.jwks_endpoint)}</td></tr>
-        <tr><td class="kv-k">Token Endpoint</td><td class="kv-v">${escapeHtml(kc.token_endpoint)}</td></tr>
-        <tr><td class="kv-k">Discovery URL</td><td class="kv-v">${escapeHtml(kc.well_known_endpoint)}</td></tr>
-        <tr><td class="kv-k">Client / Auth</td><td class="kv-v">${escapeHtml(kc.client_id)} · ${escapeHtml(kc.client_authenticator)} (IdP: ${escapeHtml(kc.idp_alias)})</td></tr>
-      </tbody>`;
+      $("cfg-tab-spiffe").classList.toggle("active", state.cfgTab === "spiffe");
+      $("cfg-tab-kc").classList.toggle("active", state.cfgTab === "kc");
+      $("cfg-tab-pg").classList.toggle("active", state.cfgTab === "pg");
 
-      setJsonEditor("cfg-kc-json-wrap", state.cfgKcMode === "jwks" ? kc.jwks : kc.discovery);
+      const docTitle = $("cfg-doc-title");
+      const docSubtabs = $("cfg-doc-subtabs");
 
-      const keyCount = sp.bundle && Array.isArray(sp.bundle.keys) ? sp.bundle.keys.length : 0;
-      $("cfg-spiffe-kv").innerHTML = `<tbody>
-        <tr><td class="kv-k">Trust Domain</td><td class="kv-v">${escapeHtml(sp.trust_domain)}</td></tr>
-        <tr><td class="kv-k">SPIFFE ID</td><td class="kv-v">${escapeHtml(sp.spiffe_id)}</td></tr>
-        <tr><td class="kv-k">Bundle Endpoint</td><td class="kv-v">${escapeHtml(sp.bundle_endpoint)}</td></tr>
-        <tr><td class="kv-k">Selector</td><td class="kv-v">${escapeHtml(sp.selector)}</td></tr>
-        <tr><td class="kv-k">Workload Socket</td><td class="kv-v">${escapeHtml(sp.workload_socket)}</td></tr>
-        <tr><td class="kv-k">Active Keys</td><td class="kv-v">${keyCount} keys (JWT-SVID + X.509-SVID)</td></tr>
-      </tbody>`;
-
-      setJsonEditor("cfg-spiffe-json-wrap", sp.bundle);
+      if (state.cfgTab === "spiffe") {
+        $("cfg-meta-title").textContent = "SPIRE · Trust Domain & Workload Attestation";
+        const keyCount = sp.bundle && Array.isArray(sp.bundle.keys) ? sp.bundle.keys.length : 0;
+        $("cfg-meta-kv").innerHTML = `<tbody>
+          ${kvRowHtml("Trust Domain", sp.trust_domain)}
+          ${kvRowHtml("SPIFFE ID", sp.spiffe_id)}
+          ${kvRowHtml("Bundle Endpoint", sp.bundle_endpoint)}
+          ${kvRowHtml("Selector", sp.selector)}
+          ${kvRowHtml("Workload Socket", sp.workload_socket)}
+          ${kvRowHtml("Active Keys", `${keyCount} keys (JWT-SVID + X.509-SVID)`, false)}
+        </tbody>`;
+        docTitle.style.display = "inline-flex";
+        docTitle.textContent = ">_ SPIFFE Trust Bundle (JWKS + X.509)";
+        docSubtabs.style.display = "none";
+        setJsonEditor("cfg-doc-json-wrap", sp.bundle);
+      } else if (state.cfgTab === "kc") {
+        $("cfg-meta-title").textContent = "Keycloak · OIDC & Federated Client Auth";
+        $("cfg-meta-kv").innerHTML = `<tbody>
+          ${kvRowHtml("Realm", kc.realm)}
+          ${kvRowHtml("Issuer", kc.issuer)}
+          ${kvRowHtml("JWKS Endpoint", kc.jwks_endpoint)}
+          ${kvRowHtml("Token Endpoint", kc.token_endpoint)}
+          ${kvRowHtml("Discovery URL", kc.well_known_endpoint)}
+          ${kvRowHtml("Client / Auth", `${kc.client_id} · ${kc.client_authenticator} (IdP: ${kc.idp_alias})`)}
+        </tbody>`;
+        docTitle.style.display = "none";
+        docSubtabs.style.display = "inline-flex";
+        docSubtabs.innerHTML = `
+          <button class="sub-tab ${state.cfgKcMode === "jwks" ? "active" : ""}" data-cfg-sub="jwks" type="button">JWKS Keys</button>
+          <button class="sub-tab ${state.cfgKcMode === "discovery" ? "active" : ""}" data-cfg-sub="discovery" type="button">OIDC Discovery</button>
+        `;
+        docSubtabs.querySelectorAll("button[data-cfg-sub]").forEach((b) => {
+          b.addEventListener("click", () => { state.cfgKcMode = b.dataset.cfgSub; renderConfig(); });
+        });
+        setJsonEditor("cfg-doc-json-wrap", state.cfgKcMode === "jwks" ? kc.jwks : kc.discovery);
+      } else {
+        $("cfg-meta-title").textContent = "Permguard · Authority Plane & Data Plane PDP";
+        $("cfg-meta-kv").innerHTML = `<tbody>
+          ${kvRowHtml("Authority Plane", pg.authority_url || "—")}
+          ${kvRowHtml("Data Plane PDP", pg.data_url || "—")}
+          ${kvRowHtml("JWKS Endpoint", pg.jwks_endpoint || "—")}
+          ${kvRowHtml("OIDC Source", pg.oidc_source || "administration/keycloak")}
+          ${kvRowHtml("Target Resource", pg.resource || "—")}
+          ${kvRowHtml("Policy Store", `${pg.zone || "commerce"}/${pg.ledger || "orders"}`)}
+        </tbody>`;
+        docTitle.style.display = "none";
+        docSubtabs.style.display = "inline-flex";
+        docSubtabs.innerHTML = `
+          <button class="sub-tab ${state.cfgPgMode === "jwks" ? "active" : ""}" data-cfg-sub="jwks" type="button">Permguard JWKS</button>
+          <button class="sub-tab ${state.cfgPgMode === "cedar" ? "active" : ""}" data-cfg-sub="cedar" type="button">Cedar Policy (orders.cedar)</button>
+        `;
+        docSubtabs.querySelectorAll("button[data-cfg-sub]").forEach((b) => {
+          b.addEventListener("click", () => { state.cfgPgMode = b.dataset.cfgSub; renderConfig(); });
+        });
+        if (state.cfgPgMode === "cedar") {
+          setCodeEditor("cfg-doc-json-wrap", pg.policy_cedar || "// orders.cedar not mounted", "plaintext");
+        } else {
+          setJsonEditor("cfg-doc-json-wrap", pg.jwks || {});
+        }
+      }
     }
 
     function render() {
@@ -1717,6 +2369,8 @@
 
       $("step-1").classList.toggle("active", Boolean(state.liveSvid));
       $("step-2").classList.toggle("active", state.transactions.length > 0);
+      $("step-3").classList.toggle("active", state.transactions.length > 0);
+      $("step-4").classList.toggle("active", state.transactions.length > 0);
 
       renderLiveSvid();
       renderRequestsTable();
@@ -1801,11 +2455,18 @@
       showError(null);
       const btn = $("btn-send-request");
       const label = $("btn-send-label");
+      const scenario = ($("scenario-select") && $("scenario-select").value) || "read";
+      const simulate = scenario === "wrong_dpop" ? "wrong_dpop" : "normal";
+      const action = scenario === "wrong_dpop" ? "read" : scenario;
       btn.disabled = true;
       label.innerHTML = `<span class="spinner"></span> Running…`;
       const t0 = performance.now();
       try {
-        const res = await fetch("/api/exchange-jwt", { method: "POST" });
+        const res = await fetch("/api/exchange-jwt", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action, simulate }),
+        });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
         const durationMs = Math.max(1, Math.round(performance.now() - t0));
@@ -1814,15 +2475,19 @@
           id: state.nextTxId++,
           time: shortTime(new Date()),
           durationMs,
+          scenario,
           svid: data.svid,
           keycloak: data.keycloak,
+          permguard_jwt: data.permguard_jwt || null,
+          permguard_result: data.permguard_result || null,
+          http_trace: data.http_trace || [],
           trust_snapshot: data.trust_snapshot || null,
         };
         state.transactions.unshift(tx);
         state.mainTab = "requests";
         render();
       } catch (err) {
-        showError(`Keycloak JWT exchange failed:\n${err.message}`);
+        showError(`Pipeline execution failed:\n${err.message}`);
       } finally {
         btn.disabled = false;
         label.textContent = "Send Request";
@@ -1867,6 +2532,19 @@
     });
 
     $("btn-close-inspect").addEventListener("click", closeInspectDrawer);
+    $("btn-export-tx").addEventListener("click", () => {
+      const tx = findTx(state.inspectedTxId);
+      if (!tx) return;
+      const blob = new Blob([JSON.stringify(tx, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `permguard-request-${tx.id}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    });
     $("inspect-backdrop").addEventListener("click", (e) => { if (e.target === $("inspect-backdrop")) closeInspectDrawer(); });
     $("btn-close-compare").addEventListener("click", closeCompareDrawer);
     $("compare-backdrop").addEventListener("click", (e) => { if (e.target === $("compare-backdrop")) closeCompareDrawer(); });
@@ -1885,12 +2563,17 @@
       }
     });
 
+    $("snap-tab-flow").addEventListener("click", () => { state.snapStage = "flow"; renderInspectDrawer(); });
     $("snap-tab-svid").addEventListener("click", () => { state.snapStage = "svid"; renderInspectDrawer(); });
     $("snap-tab-kc").addEventListener("click", () => { state.snapStage = "kc"; renderInspectDrawer(); });
+    $("snap-tab-pg-jwt").addEventListener("click", () => { state.snapStage = "pg_jwt"; renderInspectDrawer(); });
+    $("snap-tab-pg-res").addEventListener("click", () => { state.snapStage = "pg_res"; renderInspectDrawer(); });
     $("snap-tab-trust").addEventListener("click", () => { state.snapStage = "trust"; renderInspectDrawer(); });
 
     $("diff-tab-svid").addEventListener("click", () => { state.diffStage = "svid"; renderCompareDrawer(); });
     $("diff-tab-kc").addEventListener("click", () => { state.diffStage = "kc"; renderCompareDrawer(); });
+    $("diff-tab-pg-jwt").addEventListener("click", () => { state.diffStage = "pg_jwt"; renderCompareDrawer(); });
+    $("diff-tab-pg-res").addEventListener("click", () => { state.diffStage = "pg_res"; renderCompareDrawer(); });
     $("diff-tab-trust").addEventListener("click", () => { state.diffStage = "trust"; renderCompareDrawer(); });
     $("diff-tab-full").addEventListener("click", () => { state.diffStage = "full"; renderCompareDrawer(); });
     $("diff-mode-side").addEventListener("click", () => { state.diffSideBySide = true; renderCompareDrawer(); });
@@ -1922,17 +2605,36 @@
     $("live-copy-header").addEventListener("click", () => { if (state.liveSvid) copyText(JSON.stringify(state.liveSvid.header, null, 2), $("live-copy-header")); });
     $("live-copy-payload").addEventListener("click", () => { if (state.liveSvid) copyText(JSON.stringify(state.liveSvid.payload, null, 2), $("live-copy-payload")); });
 
+    function currentSnapJwt(tx) {
+      if (state.snapStage === "kc") return { token: tx.keycloak.access_token, header: tx.keycloak.header, payload: tx.keycloak.payload };
+      if (state.snapStage === "pg_jwt" && state.snapPgJwtSub === "dpop") return tx.permguard_jwt.dpop_proof;
+      if (state.snapStage === "pg_jwt") return { token: tx.permguard_jwt.access_token, header: tx.permguard_jwt.header, payload: tx.permguard_jwt.payload };
+      if (state.snapStage === "pg_res" && state.snapPgResSub === "dpop") return tx.permguard_result.dpop_proof;
+      return { token: tx.svid.token, header: tx.svid.header, payload: tx.svid.payload };
+    }
+
     $("snap-copy-raw").addEventListener("click", () => {
       const tx = findTx(state.inspectedTxId);
-      if (tx) copyText(state.snapStage === "kc" ? tx.keycloak.access_token : tx.svid.token, $("snap-copy-raw"));
+      const cur = tx && currentSnapJwt(tx);
+      if (cur) copyText(cur.token, $("snap-copy-raw"));
     });
     $("snap-copy-header").addEventListener("click", () => {
       const tx = findTx(state.inspectedTxId);
-      if (tx) copyText(JSON.stringify(state.snapStage === "kc" ? tx.keycloak.header : tx.svid.header, null, 2), $("snap-copy-header"));
+      const cur = tx && currentSnapJwt(tx);
+      if (cur) copyText(JSON.stringify(cur.header, null, 2), $("snap-copy-header"));
     });
     $("snap-copy-payload").addEventListener("click", () => {
       const tx = findTx(state.inspectedTxId);
-      if (tx) copyText(JSON.stringify(state.snapStage === "kc" ? tx.keycloak.payload : tx.svid.payload, null, 2), $("snap-copy-payload"));
+      const cur = tx && currentSnapJwt(tx);
+      if (cur) copyText(JSON.stringify(cur.payload, null, 2), $("snap-copy-payload"));
+    });
+    $("snap-copy-dec-req").addEventListener("click", () => {
+      const tx = findTx(state.inspectedTxId);
+      if (tx && tx.permguard_result) copyText(JSON.stringify(tx.permguard_result.request, null, 2), $("snap-copy-dec-req"));
+    });
+    $("snap-copy-dec-res").addEventListener("click", () => {
+      const tx = findTx(state.inspectedTxId);
+      if (tx && tx.permguard_result) copyText(JSON.stringify(tx.permguard_result.response, null, 2), $("snap-copy-dec-res"));
     });
 
     $("snap-copy-trust").addEventListener("click", () => {
@@ -1940,14 +2642,40 @@
       if (tx && tx.trust_snapshot) copyText(JSON.stringify(tx.trust_snapshot[state.snapTrustDoc], null, 2), $("snap-copy-trust"));
     });
 
-    $("cfg-copy-kc").addEventListener("click", () => {
+    $("cfg-tab-spiffe").addEventListener("click", () => { state.cfgTab = "spiffe"; renderConfig(); });
+    $("cfg-tab-kc").addEventListener("click", () => { state.cfgTab = "kc"; renderConfig(); });
+    $("cfg-tab-pg").addEventListener("click", () => { state.cfgTab = "pg"; renderConfig(); });
+
+    $("cfg-copy-doc").addEventListener("click", () => {
       if (!state.configData) return;
-      const obj = state.cfgKcMode === "jwks" ? state.configData.keycloak.jwks : state.configData.keycloak.discovery;
-      copyText(JSON.stringify(obj, null, 2), $("cfg-copy-kc"));
+      let text = "";
+      if (state.cfgTab === "spiffe") {
+        text = JSON.stringify(state.configData.spiffe.bundle, null, 2);
+      } else if (state.cfgTab === "kc") {
+        const obj = state.cfgKcMode === "jwks" ? state.configData.keycloak.jwks : state.configData.keycloak.discovery;
+        text = JSON.stringify(obj, null, 2);
+      } else {
+        const pg = state.configData.permguard || {};
+        text = state.cfgPgMode === "cedar" ? (pg.policy_cedar || "") : JSON.stringify(pg.jwks || {}, null, 2);
+      }
+      copyText(text, $("cfg-copy-doc"));
     });
-    $("cfg-copy-spiffe").addEventListener("click", () => {
-      if (!state.configData) return;
-      copyText(JSON.stringify(state.configData.spiffe.bundle, null, 2), $("cfg-copy-spiffe"));
+
+    // Initialize static mini copy icons + delegated click handler for all [data-copy] buttons
+    document.querySelectorAll(".copy-mini").forEach((b) => { if (!b.innerHTML) b.innerHTML = COPY_ICON; });
+    document.addEventListener("click", async (e) => {
+      const btn = e.target.closest(".copy-mini[data-copy]");
+      if (!btn || !btn.dataset.copy) return;
+      e.stopPropagation();
+      try {
+        await navigator.clipboard.writeText(btn.dataset.copy);
+        btn.classList.add("copied");
+        btn.innerHTML = CHECK_ICON;
+        setTimeout(() => {
+          btn.classList.remove("copied");
+          btn.innerHTML = COPY_ICON;
+        }, 1200);
+      } catch (_) {}
     });
 
     loadMeta();
