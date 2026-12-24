@@ -126,9 +126,21 @@
         <span id="pg-static-badge" style="font-family:ui-monospace,monospace;font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(251,191,36,0.16);border:1px solid rgba(251,191,36,0.35);color:#fbbf24;white-space:nowrap;">STATIC SNAPSHOT · NO BACKEND</span>
         <span id="pg-static-text" style="color:#fef3c7;"></span>
       </div>
-      <a href="https://github.com/permguard/permguard-examples/tree/main/permguard-keycloak-spiffe" target="_blank" rel="noopener" aria-label="View permguard-keycloak-spiffe on GitHub" style="display:inline-flex;align-items:center;gap:6px;color:#ececf1;text-decoration:none;font-weight:600;white-space:nowrap;padding:3px 10px;border-radius:999px;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.06);">${GH_ICON}<span>GitHub ↗</span></a>
     `;
     document.body.prepend(bar);
+    // Place GitHub link to the right of the language selector in .topbar-right
+    const topRight = document.querySelector(".topbar-right");
+    if (topRight) {
+      const gh = document.createElement("a");
+      gh.className = "pill";
+      gh.href = "https://github.com/permguard/permguard-examples/tree/main/permguard-keycloak-spiffe";
+      gh.target = "_blank";
+      gh.rel = "noopener";
+      gh.setAttribute("aria-label", "View permguard-keycloak-spiffe on GitHub");
+      gh.style.color = "var(--text)";
+      gh.innerHTML = `${GH_ICON}<span>GitHub ↗</span>`;
+      topRight.appendChild(gh);
+    }
     // Adjust .shell height on desktop so the banner + shell fit 100vh cleanly
     const style = document.createElement("style");
     style.textContent = "@media (min-width: 961px) { .shell { height: calc(100vh - 36px) !important; } }";
