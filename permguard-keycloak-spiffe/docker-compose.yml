@@ -1,0 +1,228 @@
+# Copyright (c) 2022 Nitro Agility S.r.l.
+# SPDX-License-Identifier: Apache-2.0
+#
+# Full 4-stage zero-secret pipeline:
+#   1. SPIFFE SVID         demo-api (uid 10002) ──► SPIRE Agent socket
+#   2. Keycloak JWT        demo-api ──► Keycloak HTTPS :8443 /token (jwt-spiffe, no client_secret)
+#   3. Permguard JWT       demo-api ──► Permguard Authority :8443 /authority/v1/token (OIDC jwt-bearer + DPoP)
+#   4. Permguard Decision  demo-api ──► Permguard Data Plane :7443 /access/v1/evaluation (DPoP + Cedar policy)
+
+name: permguard-keycloak-spiffe
+
+x-hardened: &hardened
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+x-bootstrap-build: &bootstrap-build
+  context: ./bootstrap
+  args:
+    SPIRE_VERSION: ${SPIRE_VERSION:-1.16.0}
+    PERMGUARD_VERSION: ${PERMGUARD_VERSION:-latest}
+    PERMGUARD_CLI_IMAGE: ${PERMGUARD_CLI_IMAGE:-ghcr.io/permguard/permguard/cli:${PERMGUARD_VERSION:-latest}}
+
+x-services: &services
+  <<: *hardened
+  build: ./services
+  image: permguard-keycloak-spiffe/services:local
+  restart: unless-stopped
+
+services:
+  # ---------------------------------------------------------------------------
+  # SPIFFE: SPIRE Server, Bootstrap (+ Keycloak TLS cert), Bundle & Agent
+  # ---------------------------------------------------------------------------
+
+  spire-server:
+    <<: *hardened
+    image: ghcr.io/spiffe/spire-server:${SPIRE_VERSION:-1.16.0}
+    command: ["-config", "/etc/spire/server/server.conf"]
+    volumes:
+      - ./spire/server.conf:/etc/spire/server/server.conf:ro
+      - spire-server-socket:/tmp/spire-server/private
+    healthcheck:
+      test: ["CMD", "/opt/spire/bin/spire-server", "healthcheck"]
+      interval: 2s
+      timeout: 3s
+      retries: 60
+
+  spire-bootstrap:
+    <<: *hardened
+    user: "1000:1000"
+    build: *bootstrap-build
+    image: permguard-keycloak-spiffe/bootstrap:local
+    command: ["spire.sh"]
+    volumes:
+      - spire-server-socket:/tmp/spire-server/private
+      - spire-bootstrap:/run/spire/bootstrap
+      - keycloak-tls:/etc/keycloak-tls
+    depends_on:
+      spire-server: { condition: service_healthy }
+
+  spire-bundle:
+    <<: *hardened
+    user: "1000:1000"
+    build: *bootstrap-build
+    image: permguard-keycloak-spiffe/bootstrap:local
+    command: ["python3", "/usr/local/bin/bundle_server.py"]
+    restart: unless-stopped
+    volumes:
+      - spire-server-socket:/tmp/spire-server/private:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8085/healthz"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    depends_on:
+      spire-bootstrap: { condition: service_completed_successfully }
+
+  spire-agent:
+    image: ghcr.io/spiffe/spire-agent:${SPIRE_VERSION:-1.16.0}
+    command: ["-config", "/etc/spire/agent/agent.conf"]
+    volumes:
+      - ./spire/agent.conf:/etc/spire/agent/agent.conf:ro
+      - spire-bootstrap:/run/spire/bootstrap:ro
+      - spire-agent-socket:/run/spire/sockets
+    healthcheck:
+      test: ["CMD", "/opt/spire/bin/spire-agent", "healthcheck", "-socketPath", "/run/spire/sockets/agent.sock"]
+      interval: 2s
+      timeout: 3s
+      retries: 60
+    depends_on:
+      spire-bootstrap: { condition: service_completed_successfully }
+
+  # ---------------------------------------------------------------------------
+  # Keycloak 26.5+ with SPIFFE Federated Client Auth + HTTPS (:8443)
+  # ---------------------------------------------------------------------------
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:${KEYCLOAK_VERSION:-26.5.2}
+    restart: unless-stopped
+    command:
+      - start-dev
+      - --features=client-auth-federated,spiffe
+      - --https-certificate-file=/etc/keycloak-tls/kc-server.pem
+      - --https-certificate-key-file=/etc/keycloak-tls/kc-server.key
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      KC_HOSTNAME_STRICT: "false"
+      KC_HTTP_ENABLED: "true"
+      JAVA_OPTS_APPEND: "-Xms256m -Xmx512m"
+    volumes:
+      - keycloak-tls:/etc/keycloak-tls:ro
+    ports:
+      - "127.0.0.1:${KEYCLOAK_PORT:-18080}:8080"
+    depends_on:
+      spire-bundle: { condition: service_healthy }
+
+  keycloak-setup:
+    <<: *hardened
+    build: *bootstrap-build
+    image: permguard-keycloak-spiffe/bootstrap:local
+    command: ["keycloak.sh"]
+    environment:
+      KEYCLOAK_URL: http://keycloak:8080
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      KEYCLOAK_REALM: permguard-demo
+      TRUST_DOMAIN: permguard.demo
+      SPIFFE_BUNDLE_URL: http://spire-bundle:8085/bundle.json
+    depends_on:
+      keycloak: { condition: service_started }
+      spire-bundle: { condition: service_healthy }
+
+  # ---------------------------------------------------------------------------
+  # Permguard (all-in-one:latest) + OIDC Identity Source setup
+  # ---------------------------------------------------------------------------
+
+  permguard:
+    <<: *hardened
+    image: ${PERMGUARD_IMAGE:-ghcr.io/permguard/permguard/all-in-one:${PERMGUARD_VERSION:-latest}}
+    environment:
+      SSL_CERT_FILE: /etc/keycloak-tls/kc-ca.pem
+    volumes:
+      - ./permguard/config.yml:/etc/permguard/config.yml:ro
+      - keycloak-tls:/etc/keycloak-tls:ro
+      - permguard-data:/var/lib/permguard
+    depends_on:
+      keycloak-setup: { condition: service_completed_successfully }
+
+  permguard-setup:
+    <<: *hardened
+    user: "65532:65532"
+    build: *bootstrap-build
+    image: permguard-keycloak-spiffe/bootstrap:local
+    network_mode: "service:permguard"
+    command: ["permguard-setup.sh"]
+    environment:
+      KEYCLOAK_ISSUER: https://keycloak:8443/realms/permguard-demo
+      TRUST_DOMAIN: permguard.demo
+    volumes:
+      - permguard-data:/var/lib/permguard:ro
+      - permguard-tls:/run/permguard-tls
+      - ./permguard/policy:/etc/permguard-policy:ro
+    depends_on:
+      permguard: { condition: service_started }
+      keycloak-setup: { condition: service_completed_successfully }
+
+  # ---------------------------------------------------------------------------
+  # Workload API (attested by SPIRE) + Web UI
+  # ---------------------------------------------------------------------------
+
+  demo-api:
+    <<: *services
+    user: "10002:10002"
+    command: ["python", "demo_api.py"]
+    pid: "service:spire-agent"
+    environment:
+      SPIFFE_ENDPOINT_SOCKET: unix:///run/spire/sockets/agent.sock
+      SPIFFE_BUNDLE_URL: http://spire-bundle:8085/bundle.json
+      KEYCLOAK_URL: https://keycloak:8443
+      KEYCLOAK_CA_FILE: /etc/keycloak-tls/kc-ca.pem
+      KEYCLOAK_REALM: permguard-demo
+      KEYCLOAK_CLIENT_ID: demo-api
+      PERMGUARD_AUTHORITY_URL: https://permguard:8443
+      PERMGUARD_DATA_URL: https://permguard:7443
+      PERMGUARD_AUTHORITY_PUBLIC_URL: https://localhost:8443
+      PERMGUARD_DATA_PUBLIC_URL: https://localhost:7443
+      PERMGUARD_CA_FILE: /run/permguard-tls/ca.pem
+      PERMGUARD_DATA_RESOURCE: permguard://localhost/global/local/data-plane/local
+      PERMGUARD_ZONE: commerce
+      PERMGUARD_LEDGER: orders
+    volumes:
+      - spire-agent-socket:/run/spire/sockets:ro
+      - keycloak-tls:/etc/keycloak-tls:ro
+      - permguard-tls:/run/permguard-tls:ro
+      - ./permguard/policy/cedar/orders.cedar:/etc/permguard-policy/orders.cedar:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/healthz', timeout=2)"]
+      interval: 2s
+      timeout: 3s
+      retries: 60
+    depends_on:
+      spire-agent: { condition: service_healthy }
+      permguard-setup: { condition: service_completed_successfully }
+
+  web-ui:
+    <<: *services
+    command: ["python", "web_ui.py"]
+    environment:
+      DEMO_API_URL: http://demo-api:8001
+      KEYCLOAK_PUBLIC_URL: http://127.0.0.1:${KEYCLOAK_PORT:-18080}
+      KEYCLOAK_REALM: permguard-demo
+    ports:
+      - "127.0.0.1:${APP_PORT:-18100}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2)"]
+      interval: 2s
+      timeout: 3s
+      retries: 60
+    depends_on:
+      demo-api: { condition: service_healthy }
+
+volumes:
+  spire-server-socket:
+  spire-bootstrap:
+  spire-agent-socket:
+  keycloak-tls:
+  permguard-data:
+  permguard-tls:

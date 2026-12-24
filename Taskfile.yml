@@ -10,8 +10,37 @@ includes:
   permguard-spiffe:
     taskfile: ./permguard-spiffe/Taskfile.yml
     dir: ./permguard-spiffe
+  permguard-keycloak-spiffe:
+    taskfile: ./permguard-keycloak-spiffe/Taskfile.yml
+    dir: ./permguard-keycloak-spiffe
 
 tasks:
+  site:
+    desc: Build the static multi-example snapshot site into ./site/
+    cmds:
+      - python3 site-gen/build_site.py
+
+  site:serve:
+    desc: Build and preview the static multi-example site on http://127.0.0.1:18200
+    deps: [site]
+    cmds:
+      - python3 -m http.server 18200 --bind 127.0.0.1 --directory site
+
+  site:capture:
+    desc: Refresh the permguard-keycloak-spiffe snapshot from a running stack (http://127.0.0.1:18100)
+    cmds:
+      - python3 site-gen/capture_keycloak_spiffe.py
+
+  up-permguard-keycloak-spiffe:
+    desc: Start the SPIFFE + Keycloak + Permguard DPoP example
+    cmds:
+      - task: permguard-keycloak-spiffe:up
+
+  down-permguard-keycloak-spiffe:
+    desc: Remove everything the SPIFFE + Keycloak + Permguard example created
+    cmds:
+      - task: permguard-keycloak-spiffe:down
+
   up-permguard-spiffe:
     desc: Start the Permguard and SPIFFE example, with a SPIRE and a Permguard of its own
     cmds:

@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<!-- Copyright (c) 2022 Nitro Agility S.r.l. -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Permguard Examples · Interactive Snapshots</title>
+  <style>
+    :root {
+      --bg: #0c0c10;
+      --bg-elev: #13131b;
+      --bg-card: #15151f;
+      --border: #252534;
+      --border-strong: #37374b;
+      --text: #ececf1;
+      --text-muted: #9898aa;
+      --text-dim: #6f6f82;
+      --accent: #a855f7;
+      --accent-soft: rgba(168, 85, 247, 0.14);
+      --amber: #fbbf24;
+      --amber-soft: rgba(251, 191, 36, 0.1);
+      --green: #34d399;
+      --green-soft: rgba(52, 211, 153, 0.12);
+      --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    a:focus, select:focus, button:focus { outline: none; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(900px 480px at 15% -10%, rgba(168, 85, 247, 0.16), transparent 60%),
+        radial-gradient(700px 420px at 85% 0%, rgba(34, 211, 238, 0.09), transparent 55%),
+        var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .wrap {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 28px 24px 56px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 13px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+    }
+
+    .brand p {
+      margin: 2px 0 0;
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .pill-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-elev);
+      color: var(--text-muted);
+      text-decoration: none;
+      font-size: 12px;
+      font-weight: 500;
+      transition: border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .pill-link:hover { border-color: var(--border-strong); color: var(--text); }
+
+    .lang-select {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--bg-elev) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='11' height='11' viewBox='0 0 24 24' fill='none' stroke='%239393a3' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") no-repeat right 10px center;
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 6px 26px 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .notice {
+      margin-top: 24px;
+      padding: 14px 16px;
+      border-radius: 12px;
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      background: var(--amber-soft);
+      color: #fde68a;
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      font-size: 13px;
+    }
+
+    .notice svg { flex-shrink: 0; margin-top: 2px; color: var(--amber); }
+    .notice code {
+      font-family: var(--mono);
+      font-size: 12px;
+      background: rgba(0, 0, 0, 0.28);
+      padding: 2px 6px;
+      border-radius: 5px;
+      color: #fef3c7;
+    }
+
+    .hero {
+      margin-top: 32px;
+    }
+
+    .hero h2 {
+      margin: 0;
+      font-size: 26px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    .hero p {
+      margin: 8px 0 0;
+      max-width: 680px;
+      color: var(--text-muted);
+      font-size: 14.5px;
+    }
+
+    .grid {
+      margin-top: 26px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 20px;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      text-decoration: none;
+      color: inherit;
+      transition: border-color 0.18s ease, transform 0.15s ease, box-shadow 0.18s ease;
+    }
+
+    .card:hover {
+      border-color: rgba(168, 85, 247, 0.55);
+      transform: translateY(-2px);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+    }
+
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .card-badge {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      border: 1px solid rgba(168, 85, 247, 0.3);
+      color: #d8b4fe;
+    }
+
+    .card-status {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--green-soft);
+      border: 1px solid rgba(52, 211, 153, 0.28);
+      color: #a7f3d0;
+    }
+
+    .card h3 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .card p {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 13.5px;
+      flex: 1;
+    }
+
+    .tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .tag {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: #0e0e14;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+
+    .card-foot {
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12.5px;
+    }
+
+    .card-cta {
+      color: #c084fc;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .card-cmd {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--text-dim);
+    }
+
+    footer {
+      margin-top: 40px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--text-dim);
+    }
+
+    @media (max-width: 780px) {
+      .wrap { padding: 18px 14px 40px; }
+      .grid { grid-template-columns: 1fr; }
+      .hero h2 { font-size: 21px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="topbar">
+      <div class="brand">
+        <svg width="26" height="35" viewBox="140 52 400 546" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <path d="M329.25 143.968L371.174 52.7256V582.88L333.999 597.967C333.999 597.967 329.25 272.39 329.25 143.968Z" fill="url(#pg_p0)"/>
+          <path d="M215.979 184.964L252.343 100.406L253.604 540.454L216.292 501.394C216.292 501.394 215.979 292.93 215.979 184.964Z" fill="url(#pg_p1)"/>
+          <path d="M334.05 583.981L333.668 537.793C333.636 416.615 333.668 295.437 333.381 174.259L333.604 174.705V134.768L308.779 123.821L308.874 124.012C290.892 116.184 272.305 108.706 252.381 100.4V144.983C252.349 271.189 252.274 413.2 252.624 539.406C254.27 541.341 258.047 544.557 258.907 545.288C262.312 548.312 265.812 551.062 269.249 553.99C279.911 562.996 291.369 571.206 302.954 578.97C309.002 583.012 315.144 586.894 321.382 590.617C322.464 591.254 334.018 597.141 334.05 598C333.922 591.604 334.368 591.237 334.05 583.981Z" fill="url(#pg_p2)"/>
+          <path d="M540 122.167V267.562C537.486 421.007 474.916 514.729 370.428 583.241L370.998 52C387.261 58.619 402.156 64.5697 416.956 70.7431C451.871 85.3494 486.721 100.083 521.636 114.562C527.747 117.108 533.889 119.653 540 122.167Z" fill="url(#pg_p3)"/>
+          <path d="M216.322 408.44C216.322 405.958 216.322 403.476 216.322 400.994C216.322 363.921 216.322 327.199 216.29 290.635C216.29 289.331 216.29 288.058 216.29 286.753C216.29 277.684 216.258 268.614 216.258 259.577C216.258 252.163 216.226 244.748 216.226 237.397C216.226 234.438 216.226 231.478 216.226 228.519C216.226 225.082 216.226 221.677 216.194 218.272L216.258 218.527L216.481 184.732L211.293 182.377C211.293 182.377 211.293 182.377 211.261 182.345C211.134 182.282 211.006 182.218 210.847 182.154L207.601 180.659V180.722C185.64 170.858 163.266 161.725 140 152.051V267.533C141.369 350.556 160.115 416.077 193.629 469.57C200.185 479.976 203.177 484.144 210.593 493.882C210.784 494.136 216.035 501.074 216.29 501.296C216.29 475.33 216.29 449.077 216.29 422.76C216.322 417.987 216.322 413.213 216.322 408.44Z" fill="url(#pg_p4)"/>
+          <defs>
+            <linearGradient id="pg_p0" x1="350.363" y1="52.7256" x2="350.363" y2="582.168" gradientUnits="userSpaceOnUse"><stop stop-color="#B94848"/><stop offset="1" stop-color="#851287"/></linearGradient>
+            <linearGradient id="pg_p1" x1="231.231" y1="100.403" x2="231.231" y2="545.509" gradientUnits="userSpaceOnUse"><stop stop-color="#B94848"/><stop offset="1" stop-color="#851287"/></linearGradient>
+            <linearGradient id="pg_p2" x1="293.2" y1="100.4" x2="424.405" y2="598.045" gradientUnits="userSpaceOnUse"><stop stop-color="#F25E79"/><stop offset="1" stop-color="#C52CF1"/></linearGradient>
+            <linearGradient id="pg_p3" x1="370.999" y1="-94.7427" x2="455.385" y2="583.218" gradientUnits="userSpaceOnUse"><stop stop-color="#F05C80"/><stop offset="1" stop-color="#CC34DF"/></linearGradient>
+            <linearGradient id="pg_p4" x1="-31.7638" y1="14.7384" x2="280.126" y2="636.213" gradientUnits="userSpaceOnUse"><stop stop-color="#FFD83E"/><stop offset="1" stop-color="#D038D7"/></linearGradient>
+          </defs>
+        </svg>
+        <div>
+          <h1 data-i18n="brand.title">Permguard Examples</h1>
+          <p data-i18n="brand.sub">Interactive static snapshots of zero-trust authorization architectures</p>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <a class="pill-link" href="https://github.com/permguard/permguard-examples" target="_blank" rel="noopener">GitHub ↗</a>
+        <a class="pill-link" href="https://www.permguard.com/docs/" target="_blank" rel="noopener" data-i18n="top.docs">Docs ↗</a>
+        <select class="lang-select" id="lang-select" aria-label="Language">
+          <option value="en">English</option>
+          <option value="it">Italiano</option>
+          <option value="es">Español</option>
+          <option value="fr">Français</option>
+        </select>
+      </div>
+    </header>
+
+    <div class="notice" role="status">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+      <div data-i18n-html="notice.body"></div>
+    </div>
+
+    <section class="hero">
+      <h2 data-i18n="hero.title">Choose an interactive example</h2>
+      <p data-i18n="hero.sub">Inspect real tokens, RFC 9449 DPoP handshakes, SPIFFE workload identities, and Cedar/Rego policy evaluations directly in your browser without running Docker.</p>
+    </section>
+
+    <section class="grid">
+      <a class="card" href="./permguard-keycloak-spiffe/">
+        <div class="card-top">
+          <span class="card-badge">permguard-keycloak-spiffe</span>
+          <span class="card-status" data-i18n="card.interactive">Interactive Snapshot</span>
+        </div>
+        <h3 data-i18n="ex1.title">SPIFFE → Keycloak → Permguard (DPoP + Cedar)</h3>
+        <p data-i18n="ex1.desc">Zero-secret workload identity federation: SPIRE kernel attestation, Keycloak federated jwt-spiffe client auth, Permguard Authority OIDC + RFC 9449 DPoP nonce handshake, and Data Plane Cedar PDP evaluation (PERMIT, DENY, and Stolen JWT 401).</p>
+        <div class="tags">
+          <span class="tag">SPIRE SVID</span>
+          <span class="tag">Keycloak 26.5</span>
+          <span class="tag">RFC 9449 DPoP</span>
+          <span class="tag">Cedar PDP</span>
+          <span class="tag">Wire curl Trace</span>
+        </div>
+        <div class="card-foot">
+          <span class="card-cmd">task up-permguard-keycloak-spiffe</span>
+          <span class="card-cta" data-i18n="card.open">Open example →</span>
+        </div>
+      </a>
+
+      <a class="card" href="./permguard-spiffe/">
+        <div class="card-top">
+          <span class="card-badge">permguard-spiffe</span>
+          <span class="card-status" data-i18n="card.interactive">Interactive Snapshot</span>
+        </div>
+        <h3 data-i18n="ex2.title">Acme Shop · SPIFFE mTLS + Cedar &amp; Rego</h3>
+        <p data-i18n="ex2.desc">End-to-end two-tier authorization: Shop BFF and Orders API communicate over SPIFFE mTLS, each independently querying Permguard Data Plane with Cedar, Rego, or combined Cedar + Rego policy engines and Open Decision Lineage logs.</p>
+        <div class="tags">
+          <span class="tag">SPIFFE mTLS</span>
+          <span class="tag">Cedar + Rego</span>
+          <span class="tag">BFF → API</span>
+          <span class="tag">Decision Logs</span>
+        </div>
+        <div class="card-foot">
+          <span class="card-cmd">task up-permguard-spiffe</span>
+          <span class="card-cta" data-i18n="card.open">Open example →</span>
+        </div>
+      </a>
+    </section>
+
+    <footer>
+      <span>Copyright © Nitro Agility S.r.l. · Apache-2.0</span>
+      <span id="build-meta"></span>
+    </footer>
+  </div>
+
+  <script>
+    const STRINGS = {
+      en: {
+        "brand.title": "Permguard Examples",
+        "brand.sub": "Interactive static snapshots of zero-trust authorization architectures",
+        "top.docs": "Docs ↗",
+        "notice.body": "<strong>Static Snapshot Mode (no live backend)</strong> — Every trace, JWT, DPoP proof, and JWKS bundle shown here was captured from a real Permguard Docker stack so you can explore the architecture directly in the browser. To run live cryptographic execution locally, clone the repository and run <code>task up-&lt;example&gt;</code>.",
+        "hero.title": "Choose an interactive example",
+        "hero.sub": "Inspect real tokens, RFC 9449 DPoP handshakes, SPIFFE workload identities, and Cedar/Rego policy evaluations directly in your browser without running Docker.",
+        "card.interactive": "Interactive Snapshot",
+        "card.open": "Open example →",
+        "ex1.title": "SPIFFE → Keycloak → Permguard (DPoP + Cedar)",
+        "ex1.desc": "Zero-secret workload identity federation: SPIRE kernel attestation, Keycloak federated jwt-spiffe client auth, Permguard Authority OIDC + RFC 9449 DPoP nonce handshake, and Data Plane Cedar PDP evaluation (PERMIT, DENY, and Stolen JWT 401).",
+        "ex2.title": "Acme Shop · SPIFFE mTLS + Cedar & Rego",
+        "ex2.desc": "End-to-end two-tier authorization: Shop BFF and Orders API communicate over SPIFFE mTLS, each independently querying Permguard Data Plane with Cedar, Rego, or combined Cedar + Rego policy engines and Open Decision Lineage logs."
+      },
+      it: {
+        "brand.title": "Permguard Examples",
+        "brand.sub": "Snapshot statici interattivi di architetture di autorizzazione zero-trust",
+        "top.docs": "Documentazione ↗",
+        "notice.body": "<strong>Modalità Snapshot Statico (nessun backend attivo)</strong> — Tutte le tracce HTTP, i JWT, i proof DPoP e i bundle JWKS mostrati sono stati catturati da uno stack Docker Permguard reale per farti esplorare l'architettura direttamente da browser. Per l'esecuzione crittografica live in locale, clona il repository e avvia <code>task up-&lt;example&gt;</code>.",
+        "hero.title": "Scegli un esempio interattivo",
+        "hero.sub": "Ispeziona token reali, handshake RFC 9449 DPoP, identità workload SPIFFE e valutazioni di policy Cedar/Rego direttamente nel browser senza avviare Docker.",
+        "card.interactive": "Snapshot Interattivo",
+        "card.open": "Apri esempio →",
+        "ex1.title": "SPIFFE → Keycloak → Permguard (DPoP + Cedar)",
+        "ex1.desc": "Federazione identità workload zero-secret: attestazione kernel SPIRE, autenticazione federata Keycloak jwt-spiffe, Permguard Authority OIDC + handshake RFC 9449 DPoP nonce e valutazione Data Plane Cedar PDP (PERMIT, DENY e JWT sottratto 401).",
+        "ex2.title": "Acme Shop · SPIFFE mTLS + Cedar e Rego",
+        "ex2.desc": "Autorizzazione end-to-end a due livelli: Shop BFF e Orders API comunicano via SPIFFE mTLS, interrogando indipendentemente il Data Plane Permguard con motori Cedar, Rego o combinati e log Open Decision Lineage."
+      },
+      es: {
+        "brand.title": "Permguard Examples",
+        "brand.sub": "Instantáneas estáticas interactivas de arquitecturas de autorización zero-trust",
+        "top.docs": "Documentación ↗",
+        "notice.body": "<strong>Modo Instantánea Estática (sin backend activo)</strong> — Cada traza, JWT, prueba DPoP y bundle JWKS mostrado aquí fue capturado de un stack Docker real de Permguard para que puedas explorar la arquitectura en el navegador. Para ejecución criptográfica en vivo, clona el repositorio y ejecuta <code>task up-&lt;example&gt;</code>.",
+        "hero.title": "Elige un ejemplo interactivo",
+        "hero.sub": "Inspecciona tokens reales, handshakes RFC 9449 DPoP, identidades SPIFFE y evaluaciones de políticas Cedar/Rego directamente en tu navegador sin ejecutar Docker.",
+        "card.interactive": "Instantánea Interactiva",
+        "card.open": "Abrir ejemplo →",
+        "ex1.title": "SPIFFE → Keycloak → Permguard (DPoP + Cedar)",
+        "ex1.desc": "Federación de identidades sin secretos: atestación de kernel SPIRE, autenticación federada Keycloak jwt-spiffe, Permguard Authority OIDC + handshake RFC 9449 DPoP y evaluación Data Plane Cedar PDP (PERMIT, DENY y JWT robado 401).",
+        "ex2.title": "Acme Shop · SPIFFE mTLS + Cedar y Rego",
+        "ex2.desc": "Autorización de dos niveles de extremo a extremo: Shop BFF y Orders API se comunican mediante SPIFFE mTLS, consultando independientemente Permguard Data Plane con motores Cedar, Rego o combinados y registros Open Decision Lineage."
+      },
+      fr: {
+        "brand.title": "Permguard Examples",
+        "brand.sub": "Instantanés statiques interactifs d'architectures d'autorisation zero-trust",
+        "top.docs": "Documentation ↗",
+        "notice.body": "<strong>Mode Instantané Statique (sans backend actif)</strong> — Chaque trace, JWT, preuve DPoP et bundle JWKS présenté ici a été capturé depuis une pile Docker Permguard réelle afin d'explorer l'architecture directement dans le navigateur. Pour une exécution cryptographique locale, clonez le dépôt et lancez <code>task up-&lt;example&gt;</code>.",
+        "hero.title": "Choisissez un exemple interactif",
+        "hero.sub": "Inspectez de vrais jetons, poignées de main RFC 9449 DPoP, identités SPIFFE et évaluations Cedar/Rego directement dans votre navigateur sans Docker.",
+        "card.interactive": "Instantané Interactif",
+        "card.open": "Ouvrir l'exemple →",
+        "ex1.title": "SPIFFE → Keycloak → Permguard (DPoP + Cedar)",
+        "ex1.desc": "Fédération d'identités sans secret : attestation noyau SPIRE, authentification fédérée Keycloak jwt-spiffe, Permguard Authority OIDC + poignée de main RFC 9449 DPoP et évaluation Data Plane Cedar PDP (PERMIT, DENY et JWT volé 401).",
+        "ex2.title": "Acme Shop · SPIFFE mTLS + Cedar et Rego",
+        "ex2.desc": "Autorisation bout en bout à deux niveaux : Shop BFF et Orders API communiquent via SPIFFE mTLS, interrogeant indépendamment Permguard Data Plane avec Cedar, Rego ou les deux moteurs combinés et journaux Open Decision Lineage."
+      }
+    };
+
+    const SUPPORTED = ["en", "it", "es", "fr"];
+    function detectLang() {
+      const saved = localStorage.getItem("permguard_lang");
+      if (saved && SUPPORTED.includes(saved)) return saved;
+      for (const l of (navigator.languages || [navigator.language || "en"])) {
+        const base = String(l).toLowerCase().split("-")[0];
+        if (SUPPORTED.includes(base)) return base;
+      }
+      return "en";
+    }
+
+    function applyLang(lang) {
+      const chosen = SUPPORTED.includes(lang) ? lang : "en";
+      try { localStorage.setItem("permguard_lang", chosen); } catch (_) {}
+      document.documentElement.lang = chosen;
+      document.getElementById("lang-select").value = chosen;
+      const dict = STRINGS[chosen];
+      document.querySelectorAll("[data-i18n]").forEach((el) => {
+        if (dict[el.dataset.i18n]) el.textContent = dict[el.dataset.i18n];
+      });
+      document.querySelectorAll("[data-i18n-html]").forEach((el) => {
+        if (dict[el.dataset.i18nHtml]) el.innerHTML = dict[el.dataset.i18nHtml];
+      });
+    }
+
+    document.getElementById("lang-select").addEventListener("change", (e) => applyLang(e.target.value));
+    applyLang(detectLang());
+  </script>
+</body>
+</html>

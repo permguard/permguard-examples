@@ -1,0 +1,3032 @@
+<!DOCTYPE html>
+<!-- Copyright (c) 2022 Nitro Agility S.r.l. -->
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Permguard · SPIFFE → Keycloak → Permguard</title>
+  <style>
+    :root {
+      --bg: #0c0c10;
+      --bg-elev: #131319;
+      --bg-code: #0e0e13;
+      --bg-hover: #191923;
+      --border: #252530;
+      --border-strong: #343444;
+      --text: #ececf1;
+      --text-muted: #9393a3;
+      --text-dim: #6b6b7b;
+      --accent: #a855f7;
+      --accent-hover: #9333ea;
+      --accent-soft: rgba(168, 85, 247, 0.14);
+      --green: #34d399;
+      --green-soft: rgba(52, 211, 153, 0.12);
+      --red: #f87171;
+      --red-soft: rgba(248, 113, 113, 0.12);
+      --amber: #fbbf24;
+      --jwt-header: #fb923c;
+      --jwt-payload: #a78bfa;
+      --jwt-sig: #22d3ee;
+      --json-key: #e2e8f0;
+      --json-str: #34d399;
+      --json-num: #60a5fa;
+      --json-bool: #fb923c;
+      --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    button:focus, button:focus-visible,
+    a:focus, a:focus-visible,
+    input:focus, input:focus-visible,
+    select:focus, select:focus-visible { outline: none; }
+
+    html, body {
+      height: 100%;
+      margin: 0;
+      background:
+        radial-gradient(900px 420px at 15% -10%, rgba(168, 85, 247, 0.14), transparent 60%),
+        radial-gradient(700px 380px at 85% 0%, rgba(34, 211, 238, 0.08), transparent 55%),
+        var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      overflow: hidden;
+    }
+
+    a { color: #c084fc; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .shell {
+      max-width: 1420px;
+      height: 100vh;
+      margin: 0 auto;
+      padding: 18px 24px 20px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+
+    .brand { display: flex; align-items: center; gap: 12px; }
+
+    .brand-icon {
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .brand h1 { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+    .brand .subtitle { font-size: 12px; color: var(--text-muted); }
+
+    .topbar-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+    .lang-select {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--bg-elev) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='11' height='11' viewBox='0 0 24 24' fill='none' stroke='%239393a3' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") no-repeat right 10px center;
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 5px 26px 5px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .lang-select:hover { border-color: var(--border-strong); background-color: #1a1a24; }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg-elev);
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .pill.mono { font-family: var(--mono); font-size: 11.5px; color: var(--text); }
+    .pill.flash {
+      border-color: rgba(52, 211, 153, 0.65);
+      color: #a7f3d0;
+      background: var(--green-soft);
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green);
+      flex-shrink: 0;
+    }
+
+    .dot.err { background: var(--red); box-shadow: 0 0 8px var(--red); }
+
+    /* Live Workload Card */
+    .flow-card {
+      margin-top: 14px;
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .flow-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: nowrap;
+    }
+
+    .svid-meta { display: flex; flex-wrap: nowrap; gap: 16px; align-items: center; min-width: 0; }
+    .meta-item { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+    .meta-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-dim); font-weight: 600; white-space: nowrap; }
+    .meta-value { font-family: var(--mono); font-size: 12px; color: var(--text); display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+
+    .copy-mini {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-dim);
+      padding: 3px 5px;
+      border-radius: 5px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: color 0.12s ease, background 0.12s ease, border-color 0.12s ease;
+    }
+
+    .copy-mini:hover {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.05);
+      border-color: var(--border);
+    }
+
+    .copy-mini.copied {
+      color: var(--green);
+      border-color: rgba(52, 211, 153, 0.35);
+      background: var(--green-soft);
+    }
+
+    .kv-v-wrap {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .actions { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; flex-shrink: 0; }
+
+    .scenario-select {
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      background: #1b1b24 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239393a3' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") no-repeat right 10px center;
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 7px 28px 7px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .scenario-select:hover { background-color: #232330; border-color: #454558; }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      background: #1b1b24;
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 12.5px;
+      font-weight: 500;
+      padding: 7px 13px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
+    }
+
+    .btn:hover:not(:disabled) { background: #232330; border-color: #454558; }
+    .btn:active:not(:disabled) { transform: translateY(1px); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-primary {
+      background: linear-gradient(180deg, #a855f7, #9333ea);
+      border-color: #c084fc;
+      color: #fff;
+      font-weight: 600;
+      box-shadow: 0 4px 16px rgba(168, 85, 247, 0.28);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: linear-gradient(180deg, #b56bf8, #9e42f0);
+      border-color: #d8b4fe;
+    }
+
+    .steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+
+    .step {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 11px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--bg-code);
+      font-size: 12px;
+    }
+
+    .step.active { border-color: rgba(52, 211, 153, 0.42); background: rgba(52, 211, 153, 0.045); }
+    .step.soon { border-style: dashed; opacity: 0.58; }
+
+    .step-num {
+      width: 21px;
+      height: 21px;
+      border-radius: 6px;
+      display: grid;
+      place-items: center;
+      font-size: 11px;
+      font-weight: 700;
+      font-family: var(--mono);
+      background: #1f1f2b;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .step.active .step-num { background: var(--green-soft); color: var(--green); }
+    .step-title { font-weight: 600; color: var(--text); line-height: 1.25; }
+    .step-sub { font-size: 11px; color: var(--text-muted); }
+
+    .error-banner {
+      margin-top: 10px;
+      padding: 10px 14px;
+      border-radius: 9px;
+      border: 1px solid rgba(248, 113, 113, 0.4);
+      background: var(--red-soft);
+      color: #fecaca;
+      font-size: 12.5px;
+      display: none;
+      white-space: pre-wrap;
+      word-break: break-word;
+      flex-shrink: 0;
+    }
+
+    /* Primary Nav Tabs */
+    .main-tabs-bar {
+      margin-top: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+
+    .main-tabs { display: inline-flex; gap: 4px; }
+
+    .main-tab {
+      appearance: none;
+      border: none;
+      border-bottom: 2px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: var(--sans);
+      font-size: 13.5px;
+      font-weight: 600;
+      padding: 9px 15px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: -1px;
+      transition: color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .main-tab:hover { color: var(--text); }
+    .main-tab.active { color: #fff; border-bottom-color: var(--accent); }
+
+    .tab-badge {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: #1f1f2b;
+      color: var(--text-muted);
+    }
+
+    .main-tab.active .tab-badge { background: var(--accent-soft); color: #d8b4fe; }
+
+    /* Views fill remaining height */
+    .view {
+      display: none;
+      flex: 1;
+      min-height: 0;
+      padding-top: 14px;
+      overflow: hidden;
+    }
+
+    .view.active {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .view.scrollable {
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    /* Panels & Tables */
+    .panel {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .tx-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+
+    .tx-panel {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .tx-table-wrap {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+    }
+
+    .tx-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+
+    .tx-table thead th {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      text-align: left;
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-dim);
+      font-weight: 600;
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--border);
+      background: #16161e;
+      white-space: nowrap;
+    }
+
+    .tx-table td {
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+
+    .tx-table tbody tr {
+      cursor: pointer;
+      transition: background 0.12s ease;
+    }
+
+    .tx-table tbody tr:last-child td { border-bottom: none; }
+    .tx-table tbody tr:hover { background: var(--bg-hover); }
+    .tx-table tbody tr.selected {
+      background: rgba(168, 85, 247, 0.1);
+      box-shadow: inset 3px 0 0 var(--accent);
+    }
+
+    .tx-check {
+      width: 15px;
+      height: 15px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .tx-empty {
+      padding: 48px 20px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 13.5px;
+    }
+
+    /* Permguard Admin-style centered Empty / Disconnected State */
+    .empty-state-wrap {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 36px 24px;
+    }
+
+    .empty-state {
+      max-width: 420px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 10px;
+    }
+
+    .empty-icon {
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      display: grid;
+      place-items: center;
+      background: rgba(168, 85, 247, 0.1);
+      border: 1px solid rgba(168, 85, 247, 0.25);
+      color: #c4b5fd;
+      margin-bottom: 4px;
+    }
+
+    .empty-icon.err {
+      background: var(--red-soft);
+      border-color: rgba(248, 113, 113, 0.3);
+      color: var(--red);
+    }
+
+    .empty-state h3 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .empty-state p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.55;
+    }
+
+    .empty-state code {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--text-dim);
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 9px;
+      max-width: 100%;
+      word-break: break-word;
+    }
+
+    .stage-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      border: 1px solid transparent;
+    }
+
+    .stage-pill.ok {
+      background: var(--green-soft);
+      border-color: rgba(52, 211, 153, 0.3);
+      color: #a7f3d0;
+    }
+
+    .stage-pill.err {
+      background: var(--red-soft);
+      border-color: rgba(248, 113, 113, 0.35);
+      color: #fecaca;
+    }
+
+    .stage-pill.disabled {
+      background: rgba(255, 255, 255, 0.03);
+      border-color: var(--border);
+      border-style: dashed;
+      color: var(--text-dim);
+    }
+
+    .mono-dim { font-family: var(--mono); font-size: 11.5px; color: var(--text-muted); }
+
+    /* Segmented Tabs */
+    .segmented {
+      display: inline-flex;
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 3px;
+      gap: 3px;
+      flex-wrap: wrap;
+    }
+
+    .seg-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: var(--sans);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 6px 11px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .seg-btn:hover:not(:disabled) { color: var(--text); }
+    .seg-btn.active { background: #262635; color: #fff; }
+    .seg-btn:disabled { opacity: 0.42; cursor: not-allowed; }
+
+    .badge {
+      font-size: 10px;
+      font-family: var(--mono);
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--text-muted);
+    }
+
+    .seg-btn.active .badge { background: var(--accent-soft); color: #d8b4fe; }
+
+    /* Debugger: full-height equal columns everywhere */
+    .debugger {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+      gap: 16px;
+      align-items: stretch;
+    }
+
+    .left-col { display: flex; flex-direction: column; min-height: 0; height: 100%; }
+    .left-col .panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+
+    .col-heading {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text);
+      margin: 0 0 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .panel-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 13px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.015);
+      flex-shrink: 0;
+    }
+
+    .panel-title {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-muted);
+      font-family: var(--mono);
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .icon-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text-muted);
+      font-family: var(--sans);
+      font-size: 11.5px;
+      padding: 4px 9px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .icon-btn:hover { color: var(--text); border-color: var(--border-strong); background: rgba(255, 255, 255, 0.04); }
+
+    .jwt-box {
+      padding: 16px 16px 18px;
+      background: var(--bg-code);
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 1.68;
+      word-break: break-all;
+      min-height: 0;
+      flex: 1;
+      overflow-y: auto;
+      user-select: all;
+    }
+
+    .seg-header { color: var(--jwt-header); }
+    .seg-payload { color: var(--jwt-payload); }
+    .seg-sig { color: var(--jwt-sig); }
+    .seg-dot { color: var(--text-dim); font-weight: 700; }
+
+    .legend {
+      display: flex;
+      gap: 14px;
+      padding: 9px 14px;
+      border-top: 1px solid var(--border);
+      background: var(--bg-elev);
+      font-size: 11.5px;
+      color: var(--text-muted);
+      flex-wrap: wrap;
+    }
+
+    .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+    .swatch { width: 8px; height: 8px; border-radius: 2px; }
+
+    .status-list {
+      padding: 11px 14px 13px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12px;
+    }
+
+    .status-row { display: flex; align-items: center; gap: 8px; color: var(--green); }
+    .status-row.warn { color: var(--amber); }
+    .status-row.muted { color: var(--text-muted); }
+
+    .right-stack { display: flex; flex-direction: column; gap: 14px; min-height: 0; height: 100%; }
+    .right-header-box { flex-shrink: 0; display: flex; flex-direction: column; }
+    .right-payload-box { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+    .right-payload-box .panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+
+    .sub-tabs { display: inline-flex; gap: 4px; }
+    .sub-tab {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: var(--sans);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 4px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .sub-tab:hover { color: var(--text); }
+    .sub-tab.active { background: #232331; border-color: var(--border-strong); color: #fff; }
+
+    /* Monaco Containers */
+    .monaco-host {
+      width: 100%;
+      background: var(--bg-code);
+      position: relative;
+      min-height: 0;
+    }
+
+    .monaco-host.h-sm { height: 140px; flex-shrink: 0; }
+    .monaco-host.h-md { flex: 1; min-height: 180px; }
+    .monaco-host.h-lg { flex: 1; min-height: 220px; }
+    .monaco-host.h-diff { flex: 1; min-height: 360px; }
+
+    .claims-wrap {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      background: var(--bg-code);
+    }
+
+    .right-header-box .claims-wrap { max-height: 140px; }
+
+    .claims-table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--bg-code);
+      font-size: 12.5px;
+    }
+
+    .claims-table td { padding: 8px 14px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    .claims-table tr:last-child td { border-bottom: none; }
+    .claim-key { font-family: var(--mono); color: #c4b5fd; white-space: nowrap; width: 140px; }
+    .claim-val { font-family: var(--mono); color: var(--text); word-break: break-all; }
+    .claim-desc { display: block; font-family: var(--sans); font-size: 11.5px; color: var(--text-muted); margin-top: 2px; }
+    .role-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+    .role-chip {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      border: 1px solid rgba(192, 132, 252, 0.35);
+      color: #e9d5ff;
+    }
+
+    /* Config Split (full-height 2-column Metadata + Monaco) */
+    .config-split {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+      gap: 16px;
+      align-items: stretch;
+    }
+
+    .config-split > .panel {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    .config-split > .panel .monaco-host {
+      flex: 1;
+      min-height: 0;
+    }
+
+    .kv-list { width: 100%; border-collapse: collapse; font-size: 12.5px; background: var(--bg-elev); }
+    .kv-list td { padding: 8px 14px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    .kv-list tr:last-child td { border-bottom: none; }
+    .kv-k { color: var(--text-dim); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600; white-space: nowrap; width: 140px; }
+    .kv-v { font-family: var(--mono); font-size: 12px; color: var(--text); word-break: break-all; }
+
+    /* Right-side Slide-over Modal Drawer */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(5, 5, 9, 0.68);
+      backdrop-filter: blur(4px);
+      display: none;
+      justify-content: flex-end;
+    }
+
+    .drawer-backdrop.open { display: flex; }
+
+    .drawer {
+      width: min(1220px, 96vw);
+      height: 100vh;
+      background: #101016;
+      border-left: 1px solid var(--border-strong);
+      box-shadow: -24px 0 60px rgba(0, 0, 0, 0.65);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      animation: slideIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .drawer.wide { width: min(1280px, 96vw); }
+
+    @keyframes slideIn {
+      from { transform: translateX(32px); opacity: 0.6; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+
+    .drawer-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 15px 20px;
+      border-bottom: 1px solid var(--border);
+      background: #14141c;
+      flex-shrink: 0;
+    }
+
+    .drawer-title {
+      font-size: 14.5px;
+      font-weight: 600;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .drawer-close {
+      appearance: none;
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: #1a1a24;
+      color: var(--text-muted);
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .drawer-close:hover { color: #fff; background: #252534; }
+
+    .drawer-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 20px;
+      border-bottom: 1px solid var(--border);
+      background: #121219;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      flex-shrink: 0;
+    }
+
+    .drawer-bar .segmented { flex-wrap: nowrap; flex-shrink: 0; }
+    .drawer-bar .seg-btn { white-space: nowrap; }
+
+    .drawer-body {
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+      padding: 16px 20px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .drawer-body.diff-body {
+      overflow: hidden;
+      padding: 14px 20px 20px;
+    }
+
+    .diff-labels {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .diff-label-card {
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-elev);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .spinner {
+      width: 13px;
+      height: 13px;
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    pre.fallback-json {
+      margin: 0;
+      padding: 14px 16px;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.6;
+      color: var(--text);
+      overflow: auto;
+      height: 100%;
+    }
+
+    /* Interactive Permguard-Admin-style Flow Diagram */
+    .flow-diagram-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .flow-canvas {
+      position: relative;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background:
+        radial-gradient(circle, rgba(255, 255, 255, 0.06) 1px, transparent 1px) 0 0 / 20px 20px,
+        #0b0b10;
+      padding: 18px 18px 16px;
+      overflow-x: auto;
+      flex-shrink: 0;
+    }
+
+    .flow-svg {
+      width: 100%;
+      min-width: 880px;
+      height: 306px;
+      display: block;
+    }
+
+    .flow-node { cursor: pointer; transition: filter 0.15s ease; }
+    .flow-node:hover { filter: brightness(1.12); }
+    .flow-node-rect {
+      fill: #13131b;
+      stroke: #2c2c3c;
+      stroke-width: 1.4;
+      rx: 10;
+      transition: stroke 0.15s ease, fill 0.15s ease;
+    }
+    .flow-node.active .flow-node-rect {
+      stroke: #a855f7;
+      fill: #1a1426;
+      stroke-width: 2;
+    }
+    .flow-edge {
+      fill: none;
+      stroke: #3f3f54;
+      stroke-width: 1.8;
+      cursor: pointer;
+      transition: stroke 0.15s ease, stroke-width 0.15s ease;
+    }
+    .flow-edge.trust {
+      stroke: #5b4b7a;
+      stroke-dasharray: 5 5;
+      stroke-width: 1.4;
+    }
+    .flow-edge.active {
+      stroke: #c084fc;
+      stroke-width: 2.5;
+    }
+    .flow-edge.ok {
+      stroke: #34d399;
+    }
+    .flow-pill-g { cursor: pointer; }
+    .flow-pill-bg {
+      fill: #161621;
+      stroke: #353548;
+      stroke-width: 1.2;
+      rx: 6;
+    }
+    .flow-pill-g.active .flow-pill-bg {
+      fill: #2a1940;
+      stroke: #c084fc;
+      stroke-width: 1.6;
+    }
+    .flow-pill-g:hover .flow-pill-bg { stroke: #a855f7; }
+
+    .flow-detail-card {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .flow-detail-grid {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    @media (max-width: 1180px) {
+      .flow-top { flex-wrap: wrap; }
+      .svid-meta { flex-wrap: wrap; }
+    }
+
+    @media (max-width: 1024px) {
+      .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .config-split { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 960px) {
+      html, body {
+        height: auto;
+        overflow-y: auto;
+        overflow-x: hidden;
+      }
+
+      .shell {
+        height: auto;
+        min-height: 100vh;
+        overflow: visible;
+        padding: 14px 14px 28px;
+      }
+
+      .view {
+        flex: none;
+        overflow: visible;
+      }
+
+      .flow-top .actions {
+        flex-wrap: wrap;
+        width: 100%;
+      }
+
+      .tx-toolbar .actions {
+        flex-wrap: wrap;
+      }
+
+      .scenario-select {
+        flex: 1 1 160px;
+        min-width: 0;
+        max-width: 100%;
+      }
+
+      .debugger {
+        grid-template-columns: 1fr;
+        flex: none;
+      }
+
+      .left-col, .right-stack, .right-payload-box {
+        height: auto;
+      }
+
+      .jwt-box {
+        min-height: 140px;
+        max-height: 240px;
+        flex: none;
+      }
+
+      .monaco-host.h-sm { height: 170px; flex: none; }
+      .monaco-host.h-md { height: 320px; flex: none; }
+      .monaco-host.h-lg { height: 380px; flex: none; }
+      .monaco-host.h-diff { height: 460px; flex: none; }
+
+      .tx-panel {
+        flex: none;
+        max-height: 60vh;
+      }
+
+      .drawer-backdrop {
+        justify-content: stretch;
+      }
+
+      .drawer, .drawer.wide {
+        width: 100% !important;
+        max-width: 100% !important;
+        flex: 1 1 100%;
+        border-left: none;
+      }
+
+      .drawer-header {
+        padding: 12px 14px;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+
+      .drawer-title {
+        font-size: 14px;
+        gap: 8px;
+        min-width: 0;
+      }
+
+      .drawer-header .actions {
+        margin-left: auto;
+        flex-shrink: 0;
+      }
+
+      .drawer-bar {
+        padding: 10px 14px;
+        gap: 8px;
+        flex-wrap: wrap;
+        justify-content: flex-start;
+        overflow-x: visible;
+      }
+
+      .drawer-bar .segmented {
+        flex-wrap: wrap;
+        max-width: 100%;
+      }
+
+      .drawer-bar .seg-btn {
+        padding: 5px 9px;
+        font-size: 11.5px;
+      }
+
+      .drawer-bar .seg-btn .badge,
+      #view-config .segmented .seg-btn .badge {
+        display: none;
+      }
+
+      .segmented {
+        flex-wrap: wrap;
+        max-width: 100%;
+      }
+
+      .drawer-body, .drawer-body.diff-body {
+        overflow-y: auto;
+        padding: 14px 14px 28px;
+      }
+
+      .panel-bar {
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 9px 12px;
+      }
+
+      .panel-title {
+        min-width: 0;
+        word-break: break-word;
+      }
+
+      .flow-detail-grid, #snap-decision-view {
+        grid-template-columns: 1fr !important;
+        flex: none;
+      }
+
+      #flow-left-json, #flow-right-json, #snap-dec-req-json, #snap-dec-res-json, #snap-trust-json-wrap {
+        height: 280px !important;
+        flex: none !important;
+      }
+
+      .diff-labels {
+        grid-template-columns: 1fr;
+      }
+
+      .empty-state-wrap {
+        min-height: 260px;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .topbar { gap: 10px; padding-bottom: 12px; }
+      .brand h1 { font-size: 14.5px; }
+      .brand .subtitle { font-size: 11.5px; }
+      .topbar-right { gap: 6px; width: 100%; }
+      .main-tabs-bar { gap: 8px; }
+      .main-tab { padding: 8px 10px; font-size: 12.5px; gap: 6px; }
+      .steps { grid-template-columns: 1fr; }
+      .meta-value { white-space: normal; overflow-wrap: anywhere; }
+      .flow-card { padding: 12px 13px; }
+
+      .kv-list tbody, .kv-list tr, .kv-list td,
+      .claims-table tbody, .claims-table tr, .claims-table td {
+        display: block;
+        width: 100%;
+      }
+      .kv-list tr, .claims-table tr {
+        padding: 8px 12px;
+        border-bottom: 1px solid var(--border);
+      }
+      .kv-list tr:last-child, .claims-table tr:last-child { border-bottom: none; }
+      .kv-list td, .claims-table td {
+        padding: 2px 0;
+        border-bottom: none;
+        width: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="24" height="33" viewBox="140 52 400 546" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M329.25 143.968L371.174 52.7256V582.88L333.999 597.967C333.999 597.967 329.25 272.39 329.25 143.968Z" fill="url(#pg_p0)"/>
+            <path d="M215.979 184.964L252.343 100.406L253.604 540.454L216.292 501.394C216.292 501.394 215.979 292.93 215.979 184.964Z" fill="url(#pg_p1)"/>
+            <path d="M334.05 583.981L333.668 537.793C333.636 416.615 333.668 295.437 333.381 174.259L333.604 174.705V134.768L308.779 123.821L308.874 124.012C290.892 116.184 272.305 108.706 252.381 100.4V144.983C252.349 271.189 252.274 413.2 252.624 539.406C254.27 541.341 258.047 544.557 258.907 545.288C262.312 548.312 265.812 551.062 269.249 553.99C279.911 562.996 291.369 571.206 302.954 578.97C309.002 583.012 315.144 586.894 321.382 590.617C322.464 591.254 334.018 597.141 334.05 598C333.922 591.604 334.368 591.237 334.05 583.981Z" fill="url(#pg_p2)"/>
+            <path d="M540 122.167V267.562C537.486 421.007 474.916 514.729 370.428 583.241L370.998 52C387.261 58.619 402.156 64.5697 416.956 70.7431C451.871 85.3494 486.721 100.083 521.636 114.562C527.747 117.108 533.889 119.653 540 122.167Z" fill="url(#pg_p3)"/>
+            <path d="M216.322 408.44C216.322 405.958 216.322 403.476 216.322 400.994C216.322 363.921 216.322 327.199 216.29 290.635C216.29 289.331 216.29 288.058 216.29 286.753C216.29 277.684 216.258 268.614 216.258 259.577C216.258 252.163 216.226 244.748 216.226 237.397C216.226 234.438 216.226 231.478 216.226 228.519C216.226 225.082 216.226 221.677 216.194 218.272L216.258 218.527L216.481 184.732L211.293 182.377C211.293 182.377 211.293 182.377 211.261 182.345C211.134 182.282 211.006 182.218 210.847 182.154L207.601 180.659V180.722C185.64 170.858 163.266 161.725 140 152.051V267.533C141.369 350.556 160.115 416.077 193.629 469.57C200.185 479.976 203.177 484.144 210.593 493.882C210.784 494.136 216.035 501.074 216.29 501.296C216.29 475.33 216.29 449.077 216.29 422.76C216.322 417.987 216.322 413.213 216.322 408.44Z" fill="url(#pg_p4)"/>
+            <defs>
+              <linearGradient id="pg_p0" x1="350.363" y1="52.7256" x2="350.363" y2="582.168" gradientUnits="userSpaceOnUse"><stop stop-color="#B94848"/><stop offset="1" stop-color="#851287"/></linearGradient>
+              <linearGradient id="pg_p1" x1="231.231" y1="100.403" x2="231.231" y2="545.509" gradientUnits="userSpaceOnUse"><stop stop-color="#B94848"/><stop offset="1" stop-color="#851287"/></linearGradient>
+              <linearGradient id="pg_p2" x1="293.2" y1="100.4" x2="424.405" y2="598.045" gradientUnits="userSpaceOnUse"><stop stop-color="#F25E79"/><stop offset="1" stop-color="#C52CF1"/></linearGradient>
+              <linearGradient id="pg_p3" x1="370.999" y1="-94.7427" x2="455.385" y2="583.218" gradientUnits="userSpaceOnUse"><stop stop-color="#F05C80"/><stop offset="1" stop-color="#CC34DF"/></linearGradient>
+              <linearGradient id="pg_p4" x1="-31.7638" y1="14.7384" x2="280.126" y2="636.213" gradientUnits="userSpaceOnUse"><stop stop-color="#FFD83E"/><stop offset="1" stop-color="#D038D7"/></linearGradient>
+            </defs>
+          </svg>
+        </div>
+        <div>
+          <h1 data-i18n="app.title">Permguard · SPIFFE → Keycloak → Permguard</h1>
+          <div class="subtitle" data-i18n="app.subtitle">Zero-secret workload identity federation, RFC 9449 DPoP proof-of-possession, and Cedar policy evaluation</div>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <span class="pill" id="svid-status-pill"><span class="dot" id="status-dot"></span><span id="status-text" data-i18n="topbar.loadingSvid">Loading SPIRE SVID…</span></span>
+        <a class="pill" id="kc-console-link" href="http://127.0.0.1:18080/admin/master/console/#/permguard-demo" target="_blank" rel="noopener" data-i18n="topbar.kcAdmin">Keycloak Admin ↗</a>
+        <select class="lang-select" id="lang-select" aria-label="Language">
+          <option value="en">English</option>
+          <option value="it">Italiano</option>
+          <option value="es">Español</option>
+          <option value="fr">Français</option>
+        </select>
+      </div>
+    </header>
+
+    <!-- Live Workload Card -->
+    <section class="flow-card">
+      <div class="flow-top">
+        <div class="svid-meta">
+          <div class="meta-item">
+            <span class="meta-label" data-i18n="meta.spiffeId">Workload SPIFFE ID</span>
+            <span class="meta-value"><span id="meta-spiffe-id">—</span><button class="copy-mini" id="copy-meta-spiffe" type="button" title="Copy SPIFFE ID" data-copy=""></button></span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label" data-i18n="meta.trustDomain">Trust Domain</span>
+            <span class="meta-value"><span id="meta-trust-domain">—</span><button class="copy-mini" id="copy-meta-td" type="button" title="Copy Trust Domain" data-copy=""></button></span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label" data-i18n="meta.liveTtl">Live SVID TTL</span>
+            <span class="meta-value" id="meta-svid-ttl">—</span>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label" data-i18n="meta.x509Serial">X.509 Serial</span>
+            <span class="meta-value"><span id="meta-x509-serial">—</span><button class="copy-mini" id="copy-meta-serial" type="button" title="Copy full X.509 Serial" data-copy=""></button></span>
+          </div>
+        </div>
+        <div class="actions">
+          <button class="btn" id="btn-refresh-svid" type="button" data-i18n="btn.refreshSvid">Refresh SVID</button>
+          <select class="scenario-select" id="scenario-select" aria-label="Request scenario">
+            <option value="read" data-i18n="scenario.read">read (PERMIT)</option>
+            <option value="write" data-i18n="scenario.write">write (PERMIT)</option>
+            <option value="delete" data-i18n="scenario.delete">delete (DENY)</option>
+            <option value="wrong_dpop" data-i18n="scenario.wrongDpop">Stolen JWT · wrong DPoP (401)</option>
+          </select>
+          <button class="btn btn-primary" id="btn-send-request" type="button">
+            <span id="btn-send-label" data-i18n="btn.sendRequest">Send Request</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="steps">
+        <div class="step" id="step-1">
+          <span class="step-num">1</span>
+          <div>
+            <div class="step-title" data-i18n="step.1.title">SPIFFE SVID</div>
+            <div class="step-sub" data-i18n="step.1.sub">SPIRE Workload API</div>
+          </div>
+        </div>
+        <div class="step" id="step-2">
+          <span class="step-num">2</span>
+          <div>
+            <div class="step-title" data-i18n="step.2.title">Keycloak JWT</div>
+            <div class="step-sub" data-i18n="step.2.sub">Federated jwt-spiffe</div>
+          </div>
+        </div>
+        <div class="step" id="step-3">
+          <span class="step-num">3</span>
+          <div>
+            <div class="step-title" data-i18n="step.3.title">Permguard JWT</div>
+            <div class="step-sub" data-i18n="step.3.sub">Authority Plane · OIDC + DPoP</div>
+          </div>
+        </div>
+        <div class="step" id="step-4">
+          <span class="step-num">4</span>
+          <div>
+            <div class="step-title" data-i18n="step.4.title">Permguard Decision</div>
+            <div class="step-sub" data-i18n="step.4.sub">Data Plane PDP · Cedar</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="error-banner" id="error-banner"></div>
+
+    <!-- Primary Tabs -->
+    <div class="main-tabs-bar">
+      <div class="main-tabs" role="tablist">
+        <button class="main-tab active" id="nav-svid" type="button" role="tab">
+          <span data-i18n="nav.svid">SVID</span> <span class="tab-badge" data-i18n="nav.live">live</span>
+        </button>
+        <button class="main-tab" id="nav-requests" type="button" role="tab">
+          <span data-i18n="nav.requests">Requests</span> <span class="tab-badge" id="nav-req-count">0</span>
+        </button>
+        <button class="main-tab" id="nav-config" type="button" role="tab">
+          <span data-i18n="nav.config">Configurations</span>
+        </button>
+      </div>
+      <span class="pill mono" id="live-sync-pill" style="margin-bottom:6px;" data-i18n="sync.auto">Auto-syncing SVID every 5s</span>
+    </div>
+
+    <!-- TAB 1: LIVE SVID -->
+    <section class="view active" id="view-svid">
+      <div class="empty-state-wrap" id="svid-empty-state" style="display:none;">
+        <div class="empty-state">
+          <span class="empty-icon err" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m19 5 3-3"/><path d="m2 22 3-3"/><path d="M6.3 20.3a2.4 2.4 0 0 0 3.4 0L12 18l-6-6-2.3 2.3a2.4 2.4 0 0 0 0 3.4Z"/><path d="M7.5 13.5 10 11"/><path d="M10.5 16.5 13 14"/><path d="m12 6 6 6 2.3-2.3a2.4 2.4 0 0 0 0-3.4l-2.6-2.6a2.4 2.4 0 0 0-3.4 0Z"/></svg>
+          </span>
+          <h3 data-i18n="empty.serverTitle">Server not connected</h3>
+          <p data-i18n="empty.svidCopy">Unable to reach demo-api or the SPIRE Workload API. Verify that the stack is running and retry.</p>
+          <code id="svid-empty-detail"></code>
+          <button class="btn btn-primary" id="btn-retry-svid" type="button" style="margin-top:6px;" data-i18n="btn.retryConnection">Retry connection</button>
+        </div>
+      </div>
+
+      <div class="debugger" id="svid-debugger">
+        <div class="left-col">
+          <h2 class="col-heading">
+            <span data-i18n="svid.encodedHeading">Current Encoded JWT-SVID</span>
+            <span id="live-ttl-label" style="font-size:12px;color:var(--text-muted);font-weight:400;"></span>
+          </h2>
+          <div class="panel">
+            <div class="panel-bar">
+              <span class="panel-title" data-i18n="svid.panelTitle">&gt;_ SPIFFE JWT-SVID (auto-updating)</span>
+              <button class="icon-btn" id="live-copy-raw" type="button" data-i18n="btn.copyJwt">Copy JWT</button>
+            </div>
+            <div class="jwt-box" id="live-encoded-box">Loading SPIRE SVID…</div>
+            <div class="legend">
+              <span class="legend-item"><span class="swatch" style="background:var(--jwt-header)"></span><span data-i18n="svid.legendHeader">Header</span></span>
+              <span class="legend-item"><span class="swatch" style="background:var(--jwt-payload)"></span><span data-i18n="svid.legendPayload">Payload</span></span>
+              <span class="legend-item"><span class="swatch" style="background:var(--jwt-sig)"></span><span data-i18n="svid.legendSig">Signature</span></span>
+            </div>
+            <div class="status-list" id="live-status-list">
+              <div class="status-row muted">Waiting for SPIRE Workload API…</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="right-stack">
+          <div class="right-header-box">
+            <h2 class="col-heading"><span data-i18n="svid.decodedHeader">Decoded Header</span></h2>
+            <div class="panel">
+              <div class="panel-bar">
+                <div class="sub-tabs" data-scope="live" data-target="header">
+                  <button class="sub-tab active" data-mode="json" type="button" data-i18n="svid.json">JSON</button>
+                  <button class="sub-tab" data-mode="claims" type="button" data-i18n="svid.claims">Claims Breakdown</button>
+                </div>
+                <button class="icon-btn" id="live-copy-header" type="button" data-i18n="btn.copy">Copy</button>
+              </div>
+              <div id="live-header-json-wrap" class="monaco-host h-sm"></div>
+              <div id="live-header-claims-wrap" class="claims-wrap" style="display:none;"></div>
+            </div>
+          </div>
+
+          <div class="right-payload-box">
+            <h2 class="col-heading"><span data-i18n="svid.decodedPayload">Decoded Payload</span></h2>
+            <div class="panel">
+              <div class="panel-bar">
+                <div class="sub-tabs" data-scope="live" data-target="payload">
+                  <button class="sub-tab active" data-mode="json" type="button" data-i18n="svid.json">JSON</button>
+                  <button class="sub-tab" data-mode="claims" type="button" data-i18n="svid.claims">Claims Breakdown</button>
+                </div>
+                <button class="icon-btn" id="live-copy-payload" type="button" data-i18n="btn.copy">Copy</button>
+              </div>
+              <div id="live-payload-json-wrap" class="monaco-host h-md"></div>
+              <div id="live-payload-claims-wrap" class="claims-wrap" style="display:none;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: REQUESTS FULL-HEIGHT SCROLLABLE TABLE -->
+    <section class="view" id="view-requests">
+      <div class="tx-toolbar">
+        <span style="font-size:12.5px;color:var(--text-muted);" data-i18n="req.toolbarHint">
+          Select a row to inspect its snapshot in the right drawer. Check 2 rows to diff them side-by-side.
+        </span>
+        <div class="actions">
+          <button class="btn" id="btn-clear-selection" type="button" style="display:none;" data-i18n="btn.clearSelection">Clear selection</button>
+          <button class="btn" id="btn-compare" type="button" disabled>Compare (0/2)</button>
+          <button class="btn" id="btn-clear-tx" type="button" style="display:none;" data-i18n="btn.clearHistory">Clear history</button>
+        </div>
+      </div>
+
+      <div class="panel tx-panel" id="tx-panel" style="display:none;">
+        <div class="tx-table-wrap">
+          <table class="tx-table">
+            <thead>
+              <tr>
+                <th style="width:40px;"></th>
+                <th>#</th>
+                <th data-i18n="req.col.time">Time</th>
+                <th data-i18n="req.col.svid">1 · SPIFFE SVID</th>
+                <th data-i18n="req.col.kc">2 · Keycloak JWT</th>
+                <th data-i18n="req.col.pgJwt">3 · Permguard JWT</th>
+                <th data-i18n="req.col.pgRes">4 · Permguard Result</th>
+                <th data-i18n="req.col.latency">Latency</th>
+              </tr>
+            </thead>
+            <tbody id="tx-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="empty-state-wrap" id="tx-empty-state">
+        <div class="empty-state">
+          <span class="empty-icon" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+          </span>
+          <h3 data-i18n="empty.requestsTitle">No requests captured yet</h3>
+          <p data-i18n="empty.requestsCopy">Click Send Request above to execute the SPIFFE → Keycloak → Permguard pipeline and inspect every hop, JWT, and DPoP proof.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: CONFIGURATIONS -->
+    <section class="view" id="view-config">
+      <div class="tx-toolbar">
+        <div class="segmented" role="tablist">
+          <button class="seg-btn active" id="cfg-tab-spiffe" type="button" role="tab"><span data-i18n="cfg.tab.spire">1 · SPIRE</span> <span class="badge" data-i18n="cfg.tab.spireBadge">Trust Bundle</span></button>
+          <button class="seg-btn" id="cfg-tab-kc" type="button" role="tab"><span data-i18n="cfg.tab.kc">2 · Keycloak</span> <span class="badge" data-i18n="cfg.tab.kcBadge">OIDC / JWKS</span></button>
+          <button class="seg-btn" id="cfg-tab-pg" type="button" role="tab"><span data-i18n="cfg.tab.pg">3 · Permguard</span> <span class="badge" data-i18n="cfg.tab.pgBadge">JWKS / Cedar</span></button>
+        </div>
+        <button class="btn" id="btn-refresh-config" type="button" data-i18n="btn.refresh">Refresh</button>
+      </div>
+
+      <div class="empty-state-wrap" id="cfg-empty-state" style="display:none;">
+        <div class="empty-state">
+          <span class="empty-icon err" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m19 5 3-3"/><path d="m2 22 3-3"/><path d="M6.3 20.3a2.4 2.4 0 0 0 3.4 0L12 18l-6-6-2.3 2.3a2.4 2.4 0 0 0 0 3.4Z"/><path d="M7.5 13.5 10 11"/><path d="M10.5 16.5 13 14"/><path d="m12 6 6 6 2.3-2.3a2.4 2.4 0 0 0 0-3.4l-2.6-2.6a2.4 2.4 0 0 0-3.4 0Z"/></svg>
+          </span>
+          <h3 data-i18n="empty.serverTitle">Server not connected</h3>
+          <p data-i18n="empty.configCopy">Unable to fetch trust configuration from SPIRE, Keycloak, or Permguard.</p>
+          <code id="cfg-empty-detail"></code>
+          <button class="btn btn-primary" id="btn-retry-config" type="button" style="margin-top:6px;" data-i18n="btn.retryConnection">Retry connection</button>
+        </div>
+      </div>
+
+      <div class="config-split" id="cfg-split">
+        <div class="panel">
+          <div class="panel-bar">
+            <span class="panel-title" id="cfg-meta-title">SPIRE · Trust Domain &amp; Workload Attestation</span>
+            <span class="stage-pill ok" data-i18n="cfg.statusActive">active</span>
+          </div>
+          <div style="flex:1;min-height:0;overflow:auto;">
+            <table class="kv-list" id="cfg-meta-kv">
+              <tbody><tr><td colspan="2" class="mono-dim">Loading…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-bar">
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span class="panel-title" id="cfg-doc-title" style="display:none;">&gt;_ SPIFFE Trust Bundle (JWKS + X.509)</span>
+              <div class="sub-tabs" id="cfg-doc-subtabs" style="display:none;"></div>
+            </div>
+            <button class="icon-btn" id="cfg-copy-doc" type="button" data-i18n="btn.copy">Copy</button>
+          </div>
+          <div id="cfg-doc-json-wrap" class="monaco-host h-lg"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- RIGHT DRAWER: REQUEST SNAPSHOT INSPECTOR -->
+  <div class="drawer-backdrop" id="inspect-backdrop">
+    <aside class="drawer" role="dialog" aria-modal="true" aria-label="Request Snapshot">
+      <div class="drawer-header">
+        <div class="drawer-title">
+          <span id="drawer-title-text">Request #1 Snapshot</span>
+          <span class="pill mono" id="drawer-meta-pill"></span>
+        </div>
+        <div class="actions" style="gap:8px;">
+          <button class="btn" id="btn-export-tx" type="button" data-i18n="btn.exportJson">Export JSON</button>
+          <button class="drawer-close" id="btn-close-inspect" type="button" aria-label="Close">×</button>
+        </div>
+      </div>
+
+      <div class="drawer-bar">
+        <div class="segmented" role="tablist">
+          <button class="seg-btn active" id="snap-tab-flow" type="button" role="tab">
+            <span data-i18n="drawer.tab.flow">Flow</span> <span class="badge" data-i18n="drawer.tab.flowBadge">diagram</span>
+          </button>
+          <button class="seg-btn" id="snap-tab-svid" type="button" role="tab">
+            <span data-i18n="drawer.tab.svid">1 · SPIFFE SVID</span> <span class="badge" data-i18n="drawer.tab.svidBadge">snapshot</span>
+          </button>
+          <button class="seg-btn" id="snap-tab-kc" type="button" role="tab">
+            <span data-i18n="drawer.tab.kc">2 · Keycloak JWT</span> <span class="badge" data-i18n="drawer.tab.kcBadge">issued</span>
+          </button>
+          <button class="seg-btn" id="snap-tab-pg-jwt" type="button" role="tab">
+            <span data-i18n="drawer.tab.pgJwt">3 · Permguard JWT</span> <span class="badge" data-i18n="drawer.tab.pgJwtBadge">DPoP</span>
+          </button>
+          <button class="seg-btn" id="snap-tab-pg-res" type="button" role="tab">
+            <span data-i18n="drawer.tab.pgRes">4 · Permguard Result</span> <span class="badge" data-i18n="drawer.tab.pgResBadge">PDP</span>
+          </button>
+          <button class="seg-btn" id="snap-tab-trust" type="button" role="tab">
+            <span data-i18n="drawer.tab.trust">Trust Snapshot</span> <span class="badge" data-i18n="drawer.tab.trustBadge">JWKS / Bundle</span>
+          </button>
+        </div>
+        <span class="mono-dim" id="snap-ttl-label"></span>
+      </div>
+
+      <div class="drawer-body">
+        <!-- FLOW DIAGRAM VIEW (Permguard Admin style) -->
+        <div id="snap-flow-view" class="flow-diagram-wrap" style="display:none;">
+          <div class="flow-canvas">
+            <svg class="flow-svg" id="flow-svg" viewBox="0 0 940 306" xmlns="http://www.w3.org/2000/svg"></svg>
+          </div>
+          <div class="flow-detail-card">
+            <div class="panel" style="flex:1;min-height:0;display:flex;flex-direction:column;">
+              <div class="panel-bar">
+                <span class="panel-title" id="flow-detail-title">Select any hop in the diagram above to inspect what was sent &amp; returned</span>
+                <div class="actions" style="gap:6px;">
+                  <div class="segmented" id="flow-calls-bar" style="display:none;"></div>
+                  <button class="icon-btn" id="flow-open-tab-btn" type="button" data-i18n="btn.openInspector">Open full inspector →</button>
+                </div>
+              </div>
+              <div style="padding:12px 14px;flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;overflow:hidden;">
+                <div id="flow-detail-summary" style="font-size:12.5px;color:var(--text-muted);flex-shrink:0;"></div>
+                <div class="flow-detail-grid">
+                  <div class="panel" style="display:flex;flex-direction:column;min-height:0;">
+                    <div class="panel-bar">
+                      <div style="display:flex;align-items:center;gap:8px;">
+                        <span class="panel-title" id="flow-left-title">Request</span>
+                        <div class="sub-tabs" id="flow-req-mode-tabs" style="display:none;">
+                          <button class="sub-tab active" data-fmode="curl" type="button">curl</button>
+                          <button class="sub-tab" data-fmode="http" type="button" data-i18n="flow.headersBody">Headers &amp; Body</button>
+                        </div>
+                      </div>
+                      <button class="icon-btn" id="flow-copy-left" type="button" data-i18n="btn.copy">Copy</button>
+                    </div>
+                    <div id="flow-left-json" class="monaco-host" style="flex:1;min-height:0;"></div>
+                  </div>
+                  <div class="panel" style="display:flex;flex-direction:column;min-height:0;">
+                    <div class="panel-bar">
+                      <span class="panel-title" id="flow-right-title">Response</span>
+                      <button class="icon-btn" id="flow-copy-right" type="button" data-i18n="btn.copy">Copy</button>
+                    </div>
+                    <div id="flow-right-json" class="monaco-host" style="flex:1;min-height:0;"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Optional sub-bar for Stage 3 (Access Token vs DPoP Proof) & Stage 4 (PDP Req/Res vs DPoP Proof) -->
+        <div id="snap-stage-subbar" style="display:none;align-items:center;justify-content:space-between;gap:10px;flex-shrink:0;">
+          <div class="segmented" id="snap-stage-subtabs"></div>
+        </div>
+
+        <div class="debugger" id="snap-debugger-view">
+          <div class="left-col">
+            <h2 class="col-heading"><span data-i18n="drawer.encodedToken">Encoded Token</span></h2>
+            <div class="panel">
+              <div class="panel-bar">
+                <span class="panel-title" id="snap-panel-title">&gt;_ SPIFFE JWT-SVID</span>
+                <button class="icon-btn" id="snap-copy-raw" type="button" data-i18n="btn.copyJwt">Copy JWT</button>
+              </div>
+              <div class="jwt-box" id="snap-encoded-box"></div>
+              <div class="legend">
+                <span class="legend-item"><span class="swatch" style="background:var(--jwt-header)"></span><span data-i18n="svid.legendHeader">Header</span></span>
+                <span class="legend-item"><span class="swatch" style="background:var(--jwt-payload)"></span><span data-i18n="svid.legendPayload">Payload</span></span>
+                <span class="legend-item"><span class="swatch" style="background:var(--jwt-sig)"></span><span data-i18n="svid.legendSig">Signature</span></span>
+              </div>
+              <div class="status-list" id="snap-status-list"></div>
+            </div>
+          </div>
+
+          <div class="right-stack">
+            <div class="right-header-box">
+              <h2 class="col-heading"><span data-i18n="svid.decodedHeader">Decoded Header</span></h2>
+              <div class="panel">
+                <div class="panel-bar">
+                  <div class="sub-tabs" data-scope="snap" data-target="header">
+                    <button class="sub-tab active" data-mode="json" type="button" data-i18n="svid.json">JSON</button>
+                    <button class="sub-tab" data-mode="claims" type="button" data-i18n="svid.claims">Claims Breakdown</button>
+                  </div>
+                  <button class="icon-btn" id="snap-copy-header" type="button" data-i18n="btn.copy">Copy</button>
+                </div>
+                <div id="snap-header-json-wrap" class="monaco-host h-sm"></div>
+                <div id="snap-header-claims-wrap" class="claims-wrap" style="display:none;"></div>
+              </div>
+            </div>
+
+            <div class="right-payload-box">
+              <h2 class="col-heading"><span data-i18n="svid.decodedPayload">Decoded Payload</span></h2>
+              <div class="panel">
+                <div class="panel-bar">
+                  <div class="sub-tabs" data-scope="snap" data-target="payload">
+                    <button class="sub-tab active" data-mode="json" type="button" data-i18n="svid.json">JSON</button>
+                    <button class="sub-tab" data-mode="claims" type="button" data-i18n="svid.claims">Claims Breakdown</button>
+                  </div>
+                  <button class="icon-btn" id="snap-copy-payload" type="button" data-i18n="btn.copy">Copy</button>
+                </div>
+                <div id="snap-payload-json-wrap" class="monaco-host h-md"></div>
+                <div id="snap-payload-claims-wrap" class="claims-wrap" style="display:none;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Stage 4: Permguard PDP Decision view (Request + Response side-by-side) -->
+        <div id="snap-decision-view" style="display:none;flex:1;min-height:0;grid-template-columns:1fr 1fr;gap:16px;align-items:stretch;">
+          <div class="panel" style="display:flex;flex-direction:column;min-height:0;">
+            <div class="panel-bar">
+              <span class="panel-title" data-i18n="drawer.pdpReq">&gt;_ PDP Evaluation Request</span>
+              <button class="icon-btn" id="snap-copy-dec-req" type="button" data-i18n="btn.copyJson">Copy JSON</button>
+            </div>
+            <div id="snap-dec-req-json" class="monaco-host" style="flex:1;min-height:0;"></div>
+          </div>
+          <div class="panel" style="display:flex;flex-direction:column;min-height:0;">
+            <div class="panel-bar">
+              <span class="panel-title" data-i18n="drawer.pdpRes">&gt;_ PDP Evaluation Response</span>
+              <button class="icon-btn" id="snap-copy-dec-res" type="button" data-i18n="btn.copyJson">Copy JSON</button>
+            </div>
+            <div id="snap-dec-res-json" class="monaco-host" style="flex:1;min-height:0;"></div>
+          </div>
+        </div>
+
+        <!-- Trust Snapshot view inside Request Drawer (SPIFFE Bundle / Keycloak JWKS / OIDC Discovery / Permguard JWKS) -->
+        <div id="snap-trust-view" style="display:none;flex:1;min-height:0;flex-direction:column;">
+          <div class="panel" style="flex:1;min-height:0;display:flex;flex-direction:column;">
+            <div class="panel-bar">
+              <div class="sub-tabs" data-scope="snap-trust" data-target="doc">
+                <button class="sub-tab active" data-mode="spiffe_bundle" type="button" data-i18n="drawer.trust.spiffe">SPIFFE Trust Bundle</button>
+                <button class="sub-tab" data-mode="keycloak_jwks" type="button" data-i18n="drawer.trust.kcJwks">Keycloak JWKS</button>
+                <button class="sub-tab" data-mode="keycloak_discovery" type="button" data-i18n="drawer.trust.kcDiscovery">OIDC Discovery</button>
+                <button class="sub-tab" data-mode="permguard_jwks" type="button" data-i18n="drawer.trust.pgJwks">Permguard JWKS</button>
+              </div>
+              <button class="icon-btn" id="snap-copy-trust" type="button" data-i18n="btn.copyJson">Copy JSON</button>
+            </div>
+            <div id="snap-trust-json-wrap" class="monaco-host" style="flex:1;min-height:0;"></div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- RIGHT DRAWER: GIT-STYLE MONACO DIFF COMPARE -->
+  <div class="drawer-backdrop" id="compare-backdrop">
+    <aside class="drawer wide" role="dialog" aria-modal="true" aria-label="Compare Requests">
+      <div class="drawer-header">
+        <div class="drawer-title">
+          <span id="compare-title-text">Compare Requests</span>
+        </div>
+        <button class="drawer-close" id="btn-close-compare" type="button" aria-label="Close">×</button>
+      </div>
+
+      <div class="drawer-bar">
+        <div class="segmented" role="tablist">
+          <button class="seg-btn active" id="diff-tab-svid" type="button" role="tab">
+            <span data-i18n="drawer.tab.svid">1 · SPIFFE SVID</span> <span class="badge" data-i18n="drawer.tab.svidBadge">snapshot</span>
+          </button>
+          <button class="seg-btn" id="diff-tab-kc" type="button" role="tab">
+            <span data-i18n="drawer.tab.kc">2 · Keycloak JWT</span> <span class="badge" data-i18n="drawer.tab.kcBadge">issued</span>
+          </button>
+          <button class="seg-btn" id="diff-tab-pg-jwt" type="button" role="tab">
+            <span data-i18n="drawer.tab.pgJwt">3 · Permguard JWT</span> <span class="badge" data-i18n="drawer.tab.pgJwtBadge">DPoP</span>
+          </button>
+          <button class="seg-btn" id="diff-tab-pg-res" type="button" role="tab">
+            <span data-i18n="drawer.tab.pgRes">4 · Permguard Result</span> <span class="badge" data-i18n="drawer.tab.pgResBadge">PDP</span>
+          </button>
+          <button class="seg-btn" id="diff-tab-trust" type="button" role="tab">
+            <span data-i18n="drawer.tab.trust">Trust Snapshot</span> <span class="badge" data-i18n="drawer.tab.trustBadge">JWKS / Bundle</span>
+          </button>
+          <button class="seg-btn" id="diff-tab-full" type="button" role="tab" data-i18n="compare.full">
+            Full
+          </button>
+        </div>
+        <div class="segmented" role="tablist">
+          <button class="seg-btn active" id="diff-mode-side" type="button" data-i18n="compare.sideBySide">Side by side</button>
+          <button class="seg-btn" id="diff-mode-inline" type="button" data-i18n="compare.inline">Inline</button>
+        </div>
+      </div>
+
+      <div class="drawer-body diff-body">
+        <div class="diff-labels">
+          <div class="diff-label-card" id="diff-left-label">Original</div>
+          <div class="diff-label-card" id="diff-right-label">Modified</div>
+        </div>
+        <div class="panel" style="flex:1;min-height:0;display:flex;flex-direction:column;">
+          <div class="panel-bar" id="diff-trust-subbar" style="display:none;">
+            <div class="sub-tabs" data-scope="diff-trust" data-target="doc">
+              <button class="sub-tab active" data-mode="spiffe_bundle" type="button">SPIFFE Trust Bundle</button>
+              <button class="sub-tab" data-mode="keycloak_jwks" type="button">Keycloak JWKS</button>
+              <button class="sub-tab" data-mode="keycloak_discovery" type="button">OIDC Discovery</button>
+              <button class="sub-tab" data-mode="permguard_jwks" type="button">Permguard JWKS</button>
+            </div>
+          </div>
+          <div id="monaco-diff-host" class="monaco-host h-diff"></div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs/loader.js"></script>
+  <script>
+    const SUPPORTED_LANGS = ["en", "it", "es", "fr"];
+    let I18N_STRINGS = {};
+
+    function detectLang() {
+      const saved = localStorage.getItem("permguard_lang");
+      if (saved && SUPPORTED_LANGS.includes(saved)) return saved;
+      const prefs = Array.isArray(navigator.languages) && navigator.languages.length
+        ? navigator.languages
+        : [navigator.language || "en"];
+      for (const lang of prefs) {
+        const base = String(lang || "").toLowerCase().split("-")[0];
+        if (SUPPORTED_LANGS.includes(base)) return base;
+      }
+      return "en";
+    }
+
+    function t(key, vars) {
+      let str = I18N_STRINGS[key] || key;
+      if (vars) {
+        for (const [k, v] of Object.entries(vars)) {
+          str = str.replaceAll(`{${k}}`, String(v));
+        }
+      }
+      return str;
+    }
+
+    function applyTranslations() {
+      document.documentElement.lang = state.lang;
+      document.querySelectorAll("[data-i18n]").forEach((el) => {
+        const key = el.dataset.i18n;
+        if (key && I18N_STRINGS[key]) el.textContent = I18N_STRINGS[key];
+      });
+      if ($("lang-select")) $("lang-select").value = state.lang;
+      if ($("status-text")) {
+        if (state.liveSvid) $("status-text").textContent = t("topbar.svidActive");
+        else if (state.svidError) $("status-text").textContent = t("topbar.disconnected");
+      }
+      render();
+      if (state.inspectedTxId) renderInspectDrawer();
+      if ($("compare-backdrop").classList.contains("open")) renderCompareDrawer();
+    }
+
+    async function loadLanguage(lang) {
+      const chosen = SUPPORTED_LANGS.includes(lang) ? lang : "en";
+      state.lang = chosen;
+      try { localStorage.setItem("permguard_lang", chosen); } catch (_) {}
+      try {
+        const res = await fetch(`/i18n/${chosen}.json`);
+        if (res.ok) I18N_STRINGS = await res.json();
+      } catch (_) {}
+      applyTranslations();
+    }
+
+    const state = {
+      lang: detectLang(),
+      mainTab: "svid",
+      liveSvid: null,
+      svidError: null,
+      configError: null,
+      liveHeaderMode: "json",
+      livePayloadMode: "json",
+      transactions: [],
+      inspectedTxId: null,
+      compareIds: [],
+      snapStage: "flow", // opens at interactive Flow diagram
+      flowHop: 1,        // 1=SVID, 2=Keycloak, 3=Permguard Auth+DPoP, 4=Permguard PDP+DPoP, 5=Trust
+      flowCallIdx: 0,    // selected wire call within the hop (e.g. 400 nonce challenge vs 200 OK)
+      flowReqMode: "curl", // "curl" | "http"
+      snapPgJwtSub: "token", // "token" | "dpop"
+      snapPgResSub: "pdp",   // "pdp" | "dpop"
+      snapTrustDoc: "spiffe_bundle",
+      snapHeaderMode: "json",
+      snapPayloadMode: "json",
+      diffStage: "svid",
+      diffTrustDoc: "spiffe_bundle",
+      diffSideBySide: true,
+      configData: null,
+      cfgTab: "spiffe",
+      cfgKcMode: "jwks",
+      cfgPgMode: "jwks",
+      nextTxId: 1,
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    // -------------------------------------------------------------------------
+    // Monaco Editor Manager (with automatic fallback if CDN is unreachable)
+    // -------------------------------------------------------------------------
+    let monacoReady = false;
+    const editors = {};
+    const pendingText = {};
+    let diffEditor = null;
+    let pendingDiff = null;
+
+    function setCodeEditor(hostId, text, language = "json") {
+      pendingText[hostId] = { text: text || "", language };
+      const host = $(hostId);
+      if (!host) return;
+      if (!monacoReady) {
+        host.innerHTML = `<pre class="fallback-json">${escapeHtml(text || "—")}</pre>`;
+        return;
+      }
+      if (!editors[hostId]) {
+        host.innerHTML = "";
+        editors[hostId] = monaco.editor.create(host, {
+          value: text || "",
+          language,
+          theme: "permguard-dark",
+          readOnly: true,
+          automaticLayout: true,
+          wordWrap: language === "shell" ? "on" : "off",
+          minimap: { enabled: false },
+          scrollBeyondLastLine: false,
+          fontSize: 12.5,
+          lineHeight: 20,
+          fontFamily: 'ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+          renderLineHighlight: "none",
+          folding: true,
+          lineNumbersMinChars: 3,
+          padding: { top: 10, bottom: 10 },
+          overviewRulerLanes: 0,
+        });
+      } else {
+        const model = editors[hostId].getModel();
+        if (model && model.getLanguageId() !== language) {
+          monaco.editor.setModelLanguage(model, language);
+        }
+        editors[hostId].updateOptions({ wordWrap: language === "shell" ? "on" : "off" });
+        if (editors[hostId].getValue() !== (text || "")) {
+          editors[hostId].setValue(text || "");
+        }
+      }
+      setTimeout(() => editors[hostId] && editors[hostId].layout(), 0);
+    }
+
+    function setJsonEditor(hostId, obj) {
+      setCodeEditor(hostId, obj ? JSON.stringify(obj, null, 2) : "", "json");
+    }
+
+    function setDiffContent(leftObj, rightObj) {
+      const leftText = JSON.stringify(leftObj, null, 2);
+      const rightText = JSON.stringify(rightObj, null, 2);
+      pendingDiff = { leftText, rightText };
+      const host = $("monaco-diff-host");
+      if (!host) return;
+      if (!monacoReady) {
+        host.innerHTML = `<pre class="fallback-json">--- Original\n${escapeHtml(leftText)}\n\n+++ Modified\n${escapeHtml(rightText)}</pre>`;
+        return;
+      }
+      if (!diffEditor) {
+        host.innerHTML = "";
+        diffEditor = monaco.editor.createDiffEditor(host, {
+          theme: "permguard-dark",
+          readOnly: true,
+          automaticLayout: true,
+          renderSideBySide: state.diffSideBySide,
+          minimap: { enabled: false },
+          scrollBeyondLastLine: false,
+          fontSize: 12.5,
+          lineHeight: 20,
+          fontFamily: 'ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+          padding: { top: 10, bottom: 10 },
+          ignoreTrimWhitespace: false,
+        });
+      } else {
+        diffEditor.updateOptions({ renderSideBySide: state.diffSideBySide });
+      }
+      const prevModel = diffEditor.getModel();
+      const origModel = monaco.editor.createModel(leftText, "json");
+      const modModel = monaco.editor.createModel(rightText, "json");
+      diffEditor.setModel({ original: origModel, modified: modModel });
+      if (prevModel) {
+        prevModel.original && prevModel.original.dispose();
+        prevModel.modified && prevModel.modified.dispose();
+      }
+      setTimeout(() => diffEditor && diffEditor.layout(), 0);
+    }
+
+    if (window.require) {
+      window.require.config({ paths: { vs: "https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs" } });
+      window.require(["vs/editor/editor.main"], () => {
+        monaco.editor.defineTheme("permguard-dark", {
+          base: "vs-dark",
+          inherit: true,
+          rules: [
+            { token: "string.key.json", foreground: "C4B5FD" },
+            { token: "string.value.json", foreground: "34D399" },
+            { token: "number", foreground: "60A5FA" },
+            { token: "keyword.json", foreground: "FB923C" },
+          ],
+          colors: {
+            "editor.background": "#0e0e13",
+            "editor.foreground": "#ececf1",
+            "editorLineNumber.foreground": "#4a4a5c",
+            "editorLineNumber.activeForeground": "#9393a3",
+            "editorGutter.background": "#0e0e13",
+            "diffEditor.insertedTextBackground": "#16a34a2e",
+            "diffEditor.removedTextBackground": "#dc26262e",
+            "diffEditor.insertedLineBackground": "#16a34a1c",
+            "diffEditor.removedLineBackground": "#dc26261c",
+          },
+        });
+        monacoReady = true;
+        Object.entries(pendingText).forEach(([id, entry]) => {
+          try { setCodeEditor(id, entry.text, entry.language); } catch (_) {}
+        });
+        if (pendingDiff) {
+          try { setDiffContent(JSON.parse(pendingDiff.leftText), JSON.parse(pendingDiff.rightText)); } catch (_) {}
+        }
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // Helpers
+    // -------------------------------------------------------------------------
+    function escapeHtml(str) {
+      return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    const COPY_ICON = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
+    const CHECK_ICON = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
+
+    function copyBtnHtml(value, title = "Copy") {
+      return `<button class="copy-mini" type="button" title="${escapeHtml(title)}" data-copy="${escapeHtml(value)}">${COPY_ICON}</button>`;
+    }
+
+    function kvRowHtml(label, value, copyable = true) {
+      const valHtml = copyable
+        ? `<div class="kv-v-wrap"><span>${escapeHtml(value)}</span>${copyBtnHtml(value, "Copy " + label)}</div>`
+        : escapeHtml(value);
+      return `<tr><td class="kv-k">${escapeHtml(label)}</td><td class="kv-v">${valHtml}</td></tr>`;
+    }
+
+    function formatEpoch(sec) {
+      if (typeof sec !== "number") return "";
+      const d = new Date(sec * 1000);
+      return d.toLocaleString() + " (" + d.toISOString() + ")";
+    }
+
+    function shortTime(date) {
+      return date.toLocaleTimeString([], { hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    }
+
+    function remainingSecs(payload) {
+      if (!payload || typeof payload.exp !== "number") return null;
+      return Math.round(payload.exp - Date.now() / 1000);
+    }
+
+    function renderClaimsTable(obj) {
+      const entries = Object.entries(obj || {});
+      if (!entries.length) return `<pre class="fallback-json">No claims</pre>`;
+      const rows = entries.map(([k, v]) => {
+        let valHtml;
+        if (k === "realm_access" && v && Array.isArray(v.roles)) {
+          valHtml = `<div class="role-chips">${v.roles.map((r) => `<span class="role-chip">${escapeHtml(r)}</span>`).join("")}</div>`;
+        } else if (typeof v === "object" && v !== null) {
+          valHtml = `<code>${escapeHtml(JSON.stringify(v))}</code>`;
+        } else {
+          valHtml = escapeHtml(String(v));
+        }
+        let desc = I18N_STRINGS[`claim.${k}`] || "";
+        if ((k === "exp" || k === "iat" || k === "nbf") && typeof v === "number") {
+          desc = `${desc ? desc + " · " : ""}${formatEpoch(v)}`;
+        }
+        const rawVal = typeof v === "object" && v !== null ? JSON.stringify(v) : String(v);
+        return `<tr>
+          <td class="claim-key">${escapeHtml(k)}</td>
+          <td class="claim-val"><div class="kv-v-wrap"><div>${valHtml}${desc ? `<span class="claim-desc">${escapeHtml(desc)}</span>` : ""}</div>${copyBtnHtml(rawVal, "Copy " + k)}</div></td>
+        </tr>`;
+      }).join("");
+      return `<table class="claims-table"><tbody>${rows}</tbody></table>`;
+    }
+
+    function renderEncoded(raw) {
+      const parts = raw.split(".");
+      if (parts.length !== 3) return escapeHtml(raw);
+      return `<span class="seg-header">${escapeHtml(parts[0])}</span><span class="seg-dot">.</span><span class="seg-payload">${escapeHtml(parts[1])}</span><span class="seg-dot">.</span><span class="seg-sig">${escapeHtml(parts[2])}</span>`;
+    }
+
+    function findTx(id) {
+      return state.transactions.find((t) => t.id === id) || null;
+    }
+
+    function updateCountdowns() {
+      if (state.liveSvid) {
+        const secs = remainingSecs(state.liveSvid.payload);
+        if (secs != null) {
+          $("meta-svid-ttl").textContent = secs > 0 ? t("meta.remaining", { s: secs }) : t("meta.rotating");
+          $("live-ttl-label").textContent = secs > 0 ? `TTL ~${secs}s` : t("meta.rotating");
+        }
+      }
+      const tx = findTx(state.inspectedTxId);
+      if (tx && (state.snapStage === "svid" || state.snapStage === "kc" || state.snapStage === "pg_jwt")) {
+        const payload = state.snapStage === "kc"
+          ? tx.keycloak.payload
+          : state.snapStage === "pg_jwt"
+            ? tx.permguard_jwt.payload
+            : tx.svid.payload;
+        const secs = remainingSecs(payload);
+        if (secs != null) {
+          $("snap-ttl-label").textContent = secs > 0 ? `TTL ~${secs}s` : t("meta.expired", { s: Math.abs(secs) });
+        }
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // Render Functions
+    // -------------------------------------------------------------------------
+    function renderLiveSvid() {
+      const s = state.liveSvid;
+      const showEmpty = !s && Boolean(state.svidError);
+      $("svid-empty-state").style.display = showEmpty ? "flex" : "none";
+      $("svid-debugger").style.display = showEmpty ? "none" : "grid";
+      if (showEmpty) {
+        $("svid-empty-detail").textContent = state.svidError;
+        return;
+      }
+      if (!s) return;
+      $("meta-spiffe-id").textContent = s.spiffe_id;
+      $("copy-meta-spiffe").dataset.copy = s.spiffe_id;
+      $("meta-trust-domain").textContent = s.trust_domain;
+      $("copy-meta-td").dataset.copy = s.trust_domain;
+      const fullSerial = s.x509 ? s.x509.serial : "";
+      $("meta-x509-serial").textContent = fullSerial ? fullSerial.slice(0, 10) + "…" : "—";
+      $("copy-meta-serial").dataset.copy = fullSerial;
+      $("live-encoded-box").innerHTML = renderEncoded(s.token);
+      $("live-status-list").innerHTML = `
+        <div class="status-row">${escapeHtml(t("svid.statusValid"))}</div>
+        <div class="status-row">${escapeHtml(t("svid.statusIssued", { td: s.trust_domain }))}</div>
+        <div class="status-row muted">${escapeHtml(t("svid.statusAudience"))}<code>${escapeHtml(s.audience)}</code></div>
+      `;
+
+      const showHJson = state.liveHeaderMode === "json";
+      $("live-header-json-wrap").style.display = showHJson ? "block" : "none";
+      $("live-header-claims-wrap").style.display = showHJson ? "none" : "block";
+      if (showHJson) setJsonEditor("live-header-json-wrap", s.header);
+      else $("live-header-claims-wrap").innerHTML = renderClaimsTable(s.header);
+
+      const showPJson = state.livePayloadMode === "json";
+      $("live-payload-json-wrap").style.display = showPJson ? "block" : "none";
+      $("live-payload-claims-wrap").style.display = showPJson ? "none" : "block";
+      if (showPJson) setJsonEditor("live-payload-json-wrap", s.payload);
+      else $("live-payload-claims-wrap").innerHTML = renderClaimsTable(s.payload);
+    }
+
+    function renderRequestsTable() {
+      $("nav-req-count").textContent = String(state.transactions.length);
+      $("btn-clear-tx").style.display = state.transactions.length ? "inline-flex" : "none";
+
+      const cmpBtn = $("btn-compare");
+      cmpBtn.textContent = t("btn.compare", { n: state.compareIds.length });
+      cmpBtn.disabled = state.compareIds.length !== 2;
+      cmpBtn.classList.toggle("btn-primary", state.compareIds.length === 2);
+      $("btn-clear-selection").style.display = state.compareIds.length > 0 ? "inline-flex" : "none";
+
+      const tbody = $("tx-tbody");
+      if (!state.transactions.length) {
+        $("tx-panel").style.display = "none";
+        $("tx-empty-state").style.display = "flex";
+        tbody.innerHTML = "";
+        return;
+      }
+      $("tx-panel").style.display = "flex";
+      $("tx-empty-state").style.display = "none";
+
+      tbody.innerHTML = state.transactions.map((tx) => {
+        const isSel = tx.id === state.inspectedTxId;
+        const isChecked = state.compareIds.includes(tx.id);
+        const disableCheck = !isChecked && state.compareIds.length >= 2;
+        const svidKid = tx.svid.header && tx.svid.header.kid ? tx.svid.header.kid.slice(0, 8) : "svid";
+        const svidIat = tx.svid.payload && tx.svid.payload.iat ? shortTime(new Date(tx.svid.payload.iat * 1000)) : "";
+        const kcJti = tx.keycloak.payload && tx.keycloak.payload.jti ? tx.keycloak.payload.jti.slice(-8) : "jwt";
+        const kcOk = tx.keycloak.signature_verified;
+        const pgJwt = tx.permguard_jwt;
+        const pgJti = pgJwt && pgJwt.payload && pgJwt.payload.jti ? String(pgJwt.payload.jti).slice(-8) : "dpop";
+        const pgOk = pgJwt && pgJwt.signature_verified;
+        const pgRes = tx.permguard_result;
+        const decPermit = pgRes && pgRes.decision === true;
+        const rejectedByDpop = Boolean(pgRes && pgRes.rejected_by_dpop);
+        const pgAction = (pgRes && pgRes.action) || "read";
+        const resPill = rejectedByDpop
+          ? `<span class="stage-pill err">${escapeHtml(t("req.dpopRejected"))}</span>`
+          : decPermit
+            ? `<span class="stage-pill ok">${escapeHtml(t("req.permit", { action: pgAction }))}</span>`
+            : `<span class="stage-pill err">${escapeHtml(t("req.deny", { action: pgAction }))}</span>`;
+        return `<tr class="${isSel ? "selected" : ""}" data-tx-id="${tx.id}">
+          <td onclick="event.stopPropagation()">
+            <input type="checkbox" class="tx-check" data-check-id="${tx.id}" ${isChecked ? "checked" : ""} ${disableCheck ? "disabled" : ""} aria-label="Select Request #${tx.id} for compare" />
+          </td>
+          <td class="mono-dim">#${tx.id}</td>
+          <td class="mono-dim">${escapeHtml(tx.time)}</td>
+          <td><span class="stage-pill ok">✓ ${escapeHtml(svidKid)}… · iat ${escapeHtml(svidIat)}</span></td>
+          <td><span class="stage-pill ${kcOk ? "ok" : "err"}">${kcOk ? "✓" : "⚠"} ${escapeHtml(tx.keycloak.header.alg)} · …${escapeHtml(kcJti)}</span></td>
+          <td><span class="stage-pill ${pgOk ? "ok" : "err"}">${pgOk ? "✓" : "⚠"} ${pgJwt ? escapeHtml(pgJwt.header.alg) : "?"} · …${escapeHtml(pgJti)}</span></td>
+          <td>${resPill}</td>
+          <td class="mono-dim">${tx.durationMs} ms</td>
+        </tr>`;
+      }).join("");
+
+      tbody.querySelectorAll("tr[data-tx-id]").forEach((row) => {
+        row.addEventListener("click", () => openInspectDrawer(Number(row.dataset.txId)));
+      });
+
+      tbody.querySelectorAll("input[data-check-id]").forEach((cb) => {
+        cb.addEventListener("change", () => {
+          const id = Number(cb.dataset.checkId);
+          if (cb.checked) {
+            if (!state.compareIds.includes(id) && state.compareIds.length < 2) state.compareIds.push(id);
+          } else {
+            state.compareIds = state.compareIds.filter((x) => x !== id);
+          }
+          renderRequestsTable();
+        });
+      });
+    }
+
+    function openInspectDrawer(txId) {
+      state.inspectedTxId = txId;
+      state.snapStage = "flow";
+      state.flowHop = 1;
+      $("inspect-backdrop").classList.add("open");
+      renderRequestsTable();
+      renderInspectDrawer();
+    }
+
+    function closeInspectDrawer() {
+      state.inspectedTxId = null;
+      $("inspect-backdrop").classList.remove("open");
+      renderRequestsTable();
+    }
+
+    function renderFlowDiagram(tx) {
+      const hop = state.flowHop;
+      const kcOk = tx.keycloak && tx.keycloak.signature_verified;
+      const pgOk = tx.permguard_jwt && tx.permguard_jwt.signature_verified;
+      const permit = tx.permguard_result && tx.permguard_result.decision === true;
+      const rejectedByDpop = Boolean(tx.permguard_result && tx.permguard_result.rejected_by_dpop);
+      const pgAction = (tx.permguard_result && tx.permguard_result.action) || "read";
+      const pdpNodeLabel = rejectedByDpop
+        ? "✕ 401 DPoP REJECTED"
+        : `${permit ? "✓ PERMIT" : "✕ DENY"} · ${escapeHtml(pgAction)}`;
+
+      const hopStatus = (h) => {
+        const calls = (tx.http_trace || []).filter((c) => c.hop === h);
+        return calls.length ? calls.map((c) => c.status).join("→") : "";
+      };
+      const s1 = hopStatus(1), s2 = hopStatus(2), s3 = hopStatus(3), s4 = hopStatus(4);
+
+      const svg = $("flow-svg");
+      svg.innerHTML = `
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#6b6b82"/>
+          </marker>
+          <marker id="arr-active" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#c084fc"/>
+          </marker>
+          <marker id="arr-trust" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+            <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#7c63a8"/>
+          </marker>
+        </defs>
+
+        <!-- Dashed Trust-Bundle / JWKS Verification Edges (top row) -->
+        <path class="flow-edge trust ${hop === 5 ? "active" : ""}" data-hop="5"
+          d="M 290 56 L 348 56" marker-end="url(#arr-trust)" />
+        <path class="flow-edge trust ${hop === 5 ? "active" : ""}" data-hop="5"
+          d="M 548 56 L 606 56" marker-end="url(#arr-trust)" />
+        <g class="flow-pill-g ${hop === 5 ? "active" : ""}" data-hop="5">
+          <rect class="flow-pill-bg" x="294" y="26" width="50" height="20"/>
+          <text x="319" y="40" text-anchor="middle" fill="#a78bfa" font-size="9.5" font-family="ui-monospace, monospace">Bundle</text>
+        </g>
+        <g class="flow-pill-g ${hop === 5 ? "active" : ""}" data-hop="5">
+          <rect class="flow-pill-bg" x="552" y="26" width="50" height="20"/>
+          <text x="577" y="40" text-anchor="middle" fill="#a78bfa" font-size="9.5" font-family="ui-monospace, monospace">JWKS</text>
+        </g>
+
+        <!-- Orthogonal Request Flow Edges (demo-api -> 1, 2, 3, 4) with generous 44px lane spacing -->
+        <!-- Hop 1: demo-api -> SPIRE (straight unobstructed vertical arrow, pill on the right) -->
+        <path class="flow-edge ${hop === 1 ? "active" : ""}" data-hop="1"
+          d="M 118 156 L 118 96"
+          marker-end="${hop === 1 ? "url(#arr-active)" : "url(#arr)"}" />
+
+        <!-- Hop 2: demo-api -> Keycloak -->
+        <path class="flow-edge ${hop === 2 ? "active" : ""}" data-hop="2"
+          d="M 194 178 L 438 178 Q 448 178 448 168 L 448 96"
+          marker-end="${hop === 2 ? "url(#arr-active)" : "url(#arr)"}" />
+
+        <!-- Hop 3: demo-api -> Permguard Authority -->
+        <path class="flow-edge ${hop === 3 ? "active" : ""}" data-hop="3"
+          d="M 194 222 L 690 222 Q 700 222 700 212 L 700 96"
+          marker-end="${hop === 3 ? "url(#arr-active)" : "url(#arr)"}" />
+
+        <!-- Hop 4: demo-api -> Permguard Data Plane -->
+        <path class="flow-edge ${hop === 4 ? "active" : ""}" data-hop="4"
+          d="M 194 266 L 724 266"
+          marker-end="${hop === 4 ? "url(#arr-active)" : "url(#arr)"}" />
+
+        <!-- Hop Pills (clickable, zero overlap, showing every wire round-trip) -->
+        <g class="flow-pill-g ${hop === 1 ? "active" : ""}" data-hop="1">
+          <rect class="flow-pill-bg" x="132" y="114" width="156" height="23"/>
+          <text x="210" y="129" text-anchor="middle" fill="#ececf1" font-size="10.5" font-family="ui-monospace, monospace">1 · JWT-SVID${s1 ? ` · ${s1}` : ""}</text>
+        </g>
+        <g class="flow-pill-g ${hop === 2 ? "active" : ""}" data-hop="2">
+          <rect class="flow-pill-bg" x="212" y="166" width="212" height="23"/>
+          <text x="318" y="181" text-anchor="middle" fill="#ececf1" font-size="10.5" font-family="ui-monospace, monospace">2 · jwt-spiffe${s2 ? ` · ${s2}` : ""}</text>
+        </g>
+        <g class="flow-pill-g ${hop === 3 ? "active" : ""}" data-hop="3">
+          <rect class="flow-pill-bg" x="408" y="210" width="264" height="23"/>
+          <text x="540" y="225" text-anchor="middle" fill="#ececf1" font-size="10.5" font-family="ui-monospace, monospace">3 · jwt-bearer + DPoP${s3 ? ` · ${s3}` : ""}</text>
+        </g>
+        <g class="flow-pill-g ${hop === 4 ? "active" : ""}" data-hop="4">
+          <rect class="flow-pill-bg" x="408" y="254" width="264" height="23"/>
+          <text x="540" y="269" text-anchor="middle" fill="#ececf1" font-size="10.5" font-family="ui-monospace, monospace">4 · DPoP + ath → PDP${s4 ? ` · ${s4}` : ""}</text>
+        </g>
+
+        <!-- TOP ROW NODES: Trust Infrastructure -->
+        <g class="flow-node ${hop === 1 ? "active" : ""}" data-hop="1">
+          <rect class="flow-node-rect" x="90" y="18" width="200" height="76"/>
+          <circle cx="272" cy="36" r="4.5" fill="#34d399"/>
+          <text x="106" y="41" fill="#ececf1" font-size="13" font-weight="600">SPIRE Agent / Server</text>
+          <text x="106" y="60" fill="#9393a3" font-size="11" font-family="ui-monospace, monospace">permguard.demo</text>
+          <text x="106" y="78" fill="#6b6b7b" font-size="10" font-family="ui-monospace, monospace">unix:uid:10002 · ES256</text>
+        </g>
+
+        <g class="flow-node ${hop === 2 ? "active" : ""}" data-hop="2">
+          <rect class="flow-node-rect" x="348" y="18" width="200" height="76"/>
+          <circle cx="530" cy="36" r="4.5" fill="${kcOk ? "#34d399" : "#f87171"}"/>
+          <text x="364" y="41" fill="#ececf1" font-size="13" font-weight="600">Keycloak 26.5</text>
+          <text x="364" y="60" fill="#9393a3" font-size="11" font-family="ui-monospace, monospace">realm: permguard-demo</text>
+          <text x="364" y="78" fill="#6b6b7b" font-size="10" font-family="ui-monospace, monospace">HTTPS :8443 · RS256</text>
+        </g>
+
+        <g class="flow-node ${hop === 3 ? "active" : ""}" data-hop="3">
+          <rect class="flow-node-rect" x="606" y="18" width="208" height="76"/>
+          <circle cx="796" cy="36" r="4.5" fill="${pgOk ? "#34d399" : "#f87171"}"/>
+          <text x="622" y="41" fill="#ececf1" font-size="13" font-weight="600">Permguard Authority</text>
+          <text x="622" y="60" fill="#9393a3" font-size="11" font-family="ui-monospace, monospace">OIDC + DPoP (:8443)</text>
+          <text x="622" y="78" fill="#6b6b7b" font-size="10" font-family="ui-monospace, monospace">EdDSA · at+jwt (cnf.jkt)</text>
+        </g>
+
+        <!-- BOTTOM ROW NODES: Caller & PDP -->
+        <g class="flow-node" data-hop="1">
+          <rect class="flow-node-rect" x="16" y="156" width="178" height="136"/>
+          <circle cx="176" cy="176" r="4.5" fill="#34d399"/>
+          <text x="32" y="181" fill="#ececf1" font-size="13" font-weight="600">demo-api</text>
+          <text x="32" y="204" fill="#c4b5fd" font-size="10.5" font-family="ui-monospace, monospace">workload/demo-api</text>
+          <text x="32" y="226" fill="#9393a3" font-size="10" font-family="ui-monospace, monospace">uid: 10002</text>
+          <text x="32" y="248" fill="#9393a3" font-size="10" font-family="ui-monospace, monospace">ephemeral DPoP P-256</text>
+          <text x="32" y="270" fill="#6b6b7b" font-size="10" font-family="ui-monospace, monospace">0 static secrets</text>
+        </g>
+
+        <g class="flow-node ${hop === 4 ? "active" : ""}" data-hop="4">
+          <rect class="flow-node-rect" x="726" y="216" width="198" height="76"/>
+          <circle cx="906" cy="234" r="4.5" fill="${permit ? "#34d399" : "#f87171"}"/>
+          <text x="742" y="239" fill="#ececf1" font-size="13" font-weight="600">Permguard Data Plane</text>
+          <text x="742" y="258" fill="#9393a3" font-size="11" font-family="ui-monospace, monospace">PDP Cedar (:7443)</text>
+          <text x="742" y="276" fill="${permit ? "#34d399" : "#f87171"}" font-size="10.5" font-weight="600" font-family="ui-monospace, monospace">${pdpNodeLabel}</text>
+        </g>
+      `;
+
+      svg.querySelectorAll("[data-hop]").forEach((el) => {
+        el.addEventListener("click", () => {
+          state.flowHop = Number(el.dataset.hop);
+          state.flowCallIdx = 0;
+          renderFlowDiagram(tx);
+        });
+      });
+
+      const hopCalls = (tx.http_trace || []).filter((c) => c.hop === hop);
+      const callsBar = $("flow-calls-bar");
+      const reqModeTabs = $("flow-req-mode-tabs");
+
+      let title, summary, targetTab;
+      if (hop === 1) {
+        title = t("flow.hop1.title");
+        summary = t("flow.hop1.summary");
+        targetTab = "svid";
+      } else if (hop === 2) {
+        title = t("flow.hop2.title");
+        summary = t("flow.hop2.summary");
+        targetTab = "kc";
+      } else if (hop === 3) {
+        title = t("flow.hop3.title");
+        summary = t("flow.hop3.summary");
+        targetTab = "pg_jwt";
+      } else if (hop === 4) {
+        title = rejectedByDpop
+          ? t("flow.hop4.stolenTitle")
+          : t("flow.hop4.title", { action: pgAction, outcome: permit ? "PERMIT" : "DENY" });
+        summary = rejectedByDpop ? t("flow.hop4.stolenSummary") : t("flow.hop4.summary");
+        targetTab = "pg_res";
+      } else {
+        title = t("flow.hop5.title");
+        summary = t("flow.hop5.summary");
+        targetTab = "trust";
+      }
+
+      $("flow-detail-title").textContent = title;
+      $("flow-detail-summary").textContent = summary;
+      $("flow-open-tab-btn").onclick = () => { state.snapStage = targetTab; renderInspectDrawer(); };
+
+      if (hop !== 5 && hopCalls.length > 0) {
+        if (state.flowCallIdx >= hopCalls.length) state.flowCallIdx = 0;
+        callsBar.style.display = "inline-flex";
+        const HTTP_ICON = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;opacity:0.85;"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>`;
+        const GRPC_ICON = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;opacity:0.85;"><path d="M17 21v-2a1 1 0 0 1-1-1v-1a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1a1 1 0 0 1-1 1"/><path d="M19 15V6.5a1 1 0 0 0-7 0v11a1 1 0 0 1-7 0V9"/><path d="M21 21v-2h-4"/><path d="M3 5h4V3"/><path d="M7 5a1 1 0 0 1 1 1v1a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a1 1 0 0 1 1-1V3"/></svg>`;
+        callsBar.innerHTML = hopCalls.map((c, idx) => {
+          const isErr = c.status >= 400;
+          const isGrpc = c.method === "gRPC";
+          const respBody = c.response && c.response.body;
+          const isNonceChallenge = isErr && JSON.stringify(respBody || "").includes("use_dpop_nonce");
+          const tag = isNonceChallenge ? `${c.status} nonce` : isErr ? `${c.status} err` : `${c.status} OK`;
+          const badgeStyle = isNonceChallenge
+            ? "color:#fbbf24;background:rgba(251,191,36,0.14);"
+            : isErr
+              ? "color:#f87171;background:rgba(248,113,113,0.16);"
+              : "color:#34d399;background:rgba(52,211,153,0.14);";
+          return `<button class="seg-btn ${idx === state.flowCallIdx ? "active" : ""}" data-call-idx="${idx}" type="button">
+            ${isGrpc ? GRPC_ICON : HTTP_ICON}<span>${isGrpc ? "gRPC" : "HTTP"} #${idx + 1}</span> <span class="badge" style="${badgeStyle}">${tag}</span> <span style="opacity:0.75;">${c.duration_ms}ms</span>
+          </button>`;
+        }).join("");
+        callsBar.querySelectorAll("button[data-call-idx]").forEach((b) => {
+          b.addEventListener("click", () => {
+            state.flowCallIdx = Number(b.dataset.callIdx);
+            renderFlowDiagram(tx);
+          });
+        });
+
+        const call = hopCalls[state.flowCallIdx];
+        reqModeTabs.style.display = "inline-flex";
+        reqModeTabs.querySelectorAll("button[data-fmode]").forEach((b) => {
+          b.classList.toggle("active", b.dataset.fmode === state.flowReqMode);
+          b.onclick = () => { state.flowReqMode = b.dataset.fmode; renderFlowDiagram(tx); };
+        });
+
+        $("flow-left-title").textContent = t("flow.leftReq", { method: call.method });
+        $("flow-right-title").textContent = t("flow.rightRes", { status: call.status, ms: call.duration_ms });
+
+        const leftText = state.flowReqMode === "curl" ? call.curl : JSON.stringify(call.request, null, 2);
+        setCodeEditor("flow-left-json", leftText, state.flowReqMode === "curl" ? "shell" : "json");
+        setJsonEditor("flow-right-json", call.response);
+        $("flow-copy-left").onclick = () => copyText(leftText, $("flow-copy-left"));
+        $("flow-copy-right").onclick = () => copyText(JSON.stringify(call.response, null, 2), $("flow-copy-right"));
+      } else {
+        callsBar.style.display = "none";
+        reqModeTabs.style.display = "none";
+        const leftObj = tx.trust_snapshot ? tx.trust_snapshot.spiffe_bundle : {};
+        const rightObj = tx.trust_snapshot ? tx.trust_snapshot.keycloak_jwks : {};
+        $("flow-left-title").textContent = t("flow.trustLeft");
+        $("flow-right-title").textContent = t("flow.trustRight");
+        setJsonEditor("flow-left-json", leftObj);
+        setJsonEditor("flow-right-json", rightObj);
+        $("flow-copy-left").onclick = () => copyText(JSON.stringify(leftObj, null, 2), $("flow-copy-left"));
+        $("flow-copy-right").onclick = () => copyText(JSON.stringify(rightObj, null, 2), $("flow-copy-right"));
+      }
+    }
+
+    function renderInspectDrawer() {
+      const tx = findTx(state.inspectedTxId);
+      if (!tx) return;
+
+      $("drawer-title-text").textContent = t("drawer.snapshotTitle", { id: tx.id });
+      $("drawer-meta-pill").textContent = `${tx.time} · ${tx.durationMs} ms`;
+      $("snap-tab-flow").classList.toggle("active", state.snapStage === "flow");
+      $("snap-tab-svid").classList.toggle("active", state.snapStage === "svid");
+      $("snap-tab-kc").classList.toggle("active", state.snapStage === "kc");
+      $("snap-tab-pg-jwt").classList.toggle("active", state.snapStage === "pg_jwt");
+      $("snap-tab-pg-res").classList.toggle("active", state.snapStage === "pg_res");
+      $("snap-tab-trust").classList.toggle("active", state.snapStage === "trust");
+
+      const isFlow = state.snapStage === "flow";
+      const isTrust = state.snapStage === "trust";
+      const isDecisionPdp = state.snapStage === "pg_res" && state.snapPgResSub === "pdp";
+
+      $("snap-flow-view").style.display = isFlow ? "flex" : "none";
+      if (isFlow) {
+        $("snap-stage-subbar").style.display = "none";
+        $("snap-debugger-view").style.display = "none";
+        $("snap-decision-view").style.display = "none";
+        $("snap-trust-view").style.display = "none";
+        $("snap-ttl-label").textContent = t("drawer.clickHop");
+        renderFlowDiagram(tx);
+        return;
+      }
+
+      // Stage 3 & 4 sub-tabs (Access Token vs DPoP Proof / PDP vs DPoP Proof)
+      const subbar = $("snap-stage-subbar");
+      const subtabs = $("snap-stage-subtabs");
+      if (state.snapStage === "pg_jwt") {
+        subbar.style.display = "flex";
+        subtabs.innerHTML = `
+          <button class="seg-btn ${state.snapPgJwtSub === "token" ? "active" : ""}" data-pg-sub="token" type="button">${escapeHtml(t("drawer.sub.accessToken"))}</button>
+          <button class="seg-btn ${state.snapPgJwtSub === "dpop" ? "active" : ""}" data-pg-sub="dpop" type="button">${escapeHtml(t("drawer.sub.dpopToken"))}</button>
+        `;
+        subtabs.querySelectorAll("button[data-pg-sub]").forEach((b) => {
+          b.addEventListener("click", () => { state.snapPgJwtSub = b.dataset.pgSub; renderInspectDrawer(); });
+        });
+      } else if (state.snapStage === "pg_res") {
+        subbar.style.display = "flex";
+        subtabs.innerHTML = `
+          <button class="seg-btn ${state.snapPgResSub === "pdp" ? "active" : ""}" data-res-sub="pdp" type="button">${escapeHtml(t("drawer.sub.pdp"))}</button>
+          <button class="seg-btn ${state.snapPgResSub === "dpop" ? "active" : ""}" data-res-sub="dpop" type="button">${escapeHtml(t("drawer.sub.dpopEval"))}</button>
+        `;
+        subtabs.querySelectorAll("button[data-res-sub]").forEach((b) => {
+          b.addEventListener("click", () => { state.snapPgResSub = b.dataset.resSub; renderInspectDrawer(); });
+        });
+      } else {
+        subbar.style.display = "none";
+      }
+
+      $("snap-debugger-view").style.display = (isTrust || isDecisionPdp) ? "none" : "grid";
+      $("snap-decision-view").style.display = isDecisionPdp ? "grid" : "none";
+      $("snap-trust-view").style.display = isTrust ? "flex" : "none";
+
+      if (isDecisionPdp) {
+        const res = tx.permguard_result || {};
+        $("snap-ttl-label").textContent = res.rejected_by_dpop
+          ? `401 DPoP REJECTED · ${res.zone}/${res.ledger}`
+          : `${res.decision ? "PERMIT" : "DENY"} (${res.action || "read"}) · ${res.zone}/${res.ledger}`;
+        setJsonEditor("snap-dec-req-json", res.request || {});
+        setJsonEditor("snap-dec-res-json", res.response || {});
+        return;
+      }
+
+      if (isTrust) {
+        $("snap-ttl-label").textContent = t("drawer.capturedAt", { time: tx.time });
+        const doc = tx.trust_snapshot ? tx.trust_snapshot[state.snapTrustDoc] : null;
+        setJsonEditor("snap-trust-json-wrap", doc);
+        return;
+      }
+
+      let headerObj, payloadObj;
+      if (state.snapStage === "kc") {
+        const kc = tx.keycloak;
+        headerObj = kc.header;
+        payloadObj = kc.payload;
+        $("snap-panel-title").textContent = ">_ Keycloak Access JWT";
+        $("snap-encoded-box").innerHTML = renderEncoded(kc.access_token);
+        const sigRow = kc.signature_verified
+          ? `<div class="status-row">✓ Signature Verified (Keycloak JWKS${kc.jwks_kid ? ` · kid ${escapeHtml(kc.jwks_kid)}` : ""})</div>`
+          : `<div class="status-row warn">⚠ Signature verification failed against Keycloak JWKS</div>`;
+        $("snap-status-list").innerHTML = `
+          <div class="status-row">✓ Valid JWT (Request #${tx.id})</div>
+          ${sigRow}
+          <div class="status-row muted">Authenticated via <code>${escapeHtml(kc.client_assertion_type)}</code></div>
+        `;
+      } else if (state.snapStage === "pg_jwt" && state.snapPgJwtSub === "dpop") {
+        const dp = tx.permguard_jwt && tx.permguard_jwt.dpop_proof;
+        headerObj = dp ? dp.header : {};
+        payloadObj = dp ? dp.payload : {};
+        $("snap-panel-title").textContent = ">_ DPoP Proof → /authority/v1/token";
+        $("snap-encoded-box").innerHTML = dp ? renderEncoded(dp.token) : "";
+        $("snap-status-list").innerHTML = `
+          <div class="status-row">${escapeHtml(t("status.dpopToken1"))}</div>
+          <div class="status-row">${escapeHtml(t("status.dpopToken2"))}</div>
+          <div class="status-row muted">${escapeHtml(t("status.dpopToken3"))}</div>
+        `;
+      } else if (state.snapStage === "pg_res" && state.snapPgResSub === "dpop") {
+        const dp = tx.permguard_result && tx.permguard_result.dpop_proof;
+        const wrongKey = Boolean(tx.permguard_result && tx.permguard_result.rejected_by_dpop);
+        headerObj = dp ? dp.header : {};
+        payloadObj = dp ? dp.payload : {};
+        $("snap-panel-title").textContent = ">_ DPoP Proof → /access/v1/evaluation";
+        $("snap-encoded-box").innerHTML = dp ? renderEncoded(dp.token) : "";
+        $("snap-status-list").innerHTML = wrongKey
+          ? `
+            <div class="status-row warn">${escapeHtml(t("status.dpopWrong1"))}</div>
+            <div class="status-row warn">${escapeHtml(t("status.dpopWrong2"))}</div>
+            <div class="status-row muted">${escapeHtml(t("status.dpopWrong3"))}</div>
+          `
+          : `
+            <div class="status-row">${escapeHtml(t("status.dpopEval1"))}</div>
+            <div class="status-row">${escapeHtml(t("status.dpopEval2"))}</div>
+            <div class="status-row muted">${escapeHtml(t("status.dpopEval3"))}</div>
+          `;
+      } else if (state.snapStage === "pg_jwt") {
+        const pg = tx.permguard_jwt;
+        headerObj = pg.header;
+        payloadObj = pg.payload;
+        $("snap-panel-title").textContent = ">_ Permguard Authority DPoP JWT";
+        $("snap-encoded-box").innerHTML = renderEncoded(pg.access_token);
+        const sigRow = pg.signature_verified
+          ? `<div class="status-row">✓ Signature Verified (Permguard Authority JWKS${pg.jwks_kid ? ` · kid ${escapeHtml(pg.jwks_kid)}` : ""})</div>`
+          : `<div class="status-row warn">⚠ Signature verification failed against Permguard JWKS</div>`;
+        $("snap-status-list").innerHTML = `
+          <div class="status-row">✓ Valid DPoP-bound Permguard JWT (cnf.jkt)</div>
+          ${sigRow}
+          <div class="status-row muted">Resource: <code>${escapeHtml(pg.resource)}</code></div>
+        `;
+      } else {
+        const s = tx.svid;
+        headerObj = s.header;
+        payloadObj = s.payload;
+        $("snap-panel-title").textContent = ">_ SPIFFE JWT-SVID (captured snapshot)";
+        $("snap-encoded-box").innerHTML = renderEncoded(s.token);
+        $("snap-status-list").innerHTML = `
+          <div class="status-row">✓ Valid JWT-SVID</div>
+          <div class="status-row">✓ Issued by SPIRE (${escapeHtml(s.trust_domain)})</div>
+          <div class="status-row muted">Captured at ${escapeHtml(tx.time)} for Request #${tx.id}</div>
+        `;
+      }
+
+      const showHJson = state.snapHeaderMode === "json";
+      $("snap-header-json-wrap").style.display = showHJson ? "block" : "none";
+      $("snap-header-claims-wrap").style.display = showHJson ? "none" : "block";
+      if (showHJson) setJsonEditor("snap-header-json-wrap", headerObj);
+      else $("snap-header-claims-wrap").innerHTML = renderClaimsTable(headerObj);
+
+      const showPJson = state.snapPayloadMode === "json";
+      $("snap-payload-json-wrap").style.display = showPJson ? "block" : "none";
+      $("snap-payload-claims-wrap").style.display = showPJson ? "none" : "block";
+      if (showPJson) setJsonEditor("snap-payload-json-wrap", payloadObj);
+      else $("snap-payload-claims-wrap").innerHTML = renderClaimsTable(payloadObj);
+
+      updateCountdowns();
+    }
+
+    function openCompareDrawer() {
+      if (state.compareIds.length !== 2) return;
+      // Order older on left, newer on right (by tx id)
+      const [idA, idB] = [...state.compareIds].sort((a, b) => a - b);
+      state.compareIds = [idA, idB];
+      state.diffStage = "svid";
+      $("compare-backdrop").classList.add("open");
+      renderCompareDrawer();
+    }
+
+    function closeCompareDrawer() {
+      $("compare-backdrop").classList.remove("open");
+    }
+
+    function extractStageObj(tx, stage) {
+      if (stage === "svid") return { header: tx.svid.header, payload: tx.svid.payload };
+      if (stage === "kc") return { header: tx.keycloak.header, payload: tx.keycloak.payload };
+      if (stage === "pg_jwt") return tx.permguard_jwt ? { header: tx.permguard_jwt.header, payload: tx.permguard_jwt.payload, dpop_proof: tx.permguard_jwt.dpop_proof ? { header: tx.permguard_jwt.dpop_proof.header, payload: tx.permguard_jwt.dpop_proof.payload } : null } : {};
+      if (stage === "pg_res") return tx.permguard_result ? { request: tx.permguard_result.request, response: tx.permguard_result.response, dpop_proof: tx.permguard_result.dpop_proof ? { header: tx.permguard_result.dpop_proof.header, payload: tx.permguard_result.dpop_proof.payload } : null } : {};
+      if (stage === "trust") return tx.trust_snapshot ? (tx.trust_snapshot[state.diffTrustDoc] || {}) : {};
+      return {
+        spiffe_svid: { header: tx.svid.header, payload: tx.svid.payload },
+        keycloak_jwt: { header: tx.keycloak.header, payload: tx.keycloak.payload },
+        permguard_jwt: tx.permguard_jwt ? { header: tx.permguard_jwt.header, payload: tx.permguard_jwt.payload } : {},
+        permguard_result: tx.permguard_result || {},
+        trust_snapshot: tx.trust_snapshot || {},
+      };
+    }
+
+    function renderCompareDrawer() {
+      const [idA, idB] = state.compareIds;
+      const txA = findTx(idA);
+      const txB = findTx(idB);
+      if (!txA || !txB) return;
+
+      const leftObj = extractStageObj(txA, state.diffStage);
+      const rightObj = extractStageObj(txB, state.diffStage);
+
+      $("compare-title-text").textContent = t("compare.title", { a: txA.id, b: txB.id });
+      $("diff-left-label").innerHTML = `<span>${escapeHtml(t("compare.original"))} · <strong>#${txA.id}</strong> <span class="mono-dim">${escapeHtml(txA.time)}</span></span>${copyBtnHtml(JSON.stringify(leftObj, null, 2), t("btn.copyJson"))}`;
+      $("diff-right-label").innerHTML = `<span>${escapeHtml(t("compare.modified"))} · <strong>#${txB.id}</strong> <span class="mono-dim">${escapeHtml(txB.time)}</span></span>${copyBtnHtml(JSON.stringify(rightObj, null, 2), t("btn.copyJson"))}`;
+
+      $("diff-tab-svid").classList.toggle("active", state.diffStage === "svid");
+      $("diff-tab-kc").classList.toggle("active", state.diffStage === "kc");
+      $("diff-tab-pg-jwt").classList.toggle("active", state.diffStage === "pg_jwt");
+      $("diff-tab-pg-res").classList.toggle("active", state.diffStage === "pg_res");
+      $("diff-tab-trust").classList.toggle("active", state.diffStage === "trust");
+      $("diff-tab-full").classList.toggle("active", state.diffStage === "full");
+      $("diff-trust-subbar").style.display = state.diffStage === "trust" ? "flex" : "none";
+      $("diff-mode-side").classList.toggle("active", state.diffSideBySide);
+      $("diff-mode-inline").classList.toggle("active", !state.diffSideBySide);
+
+      setDiffContent(leftObj, rightObj);
+    }
+
+    function renderConfig() {
+      const cfg = state.configData;
+      const showEmpty = !cfg && Boolean(state.configError);
+      $("cfg-empty-state").style.display = showEmpty ? "flex" : "none";
+      $("cfg-split").style.display = showEmpty ? "none" : "grid";
+      if (showEmpty) {
+        $("cfg-empty-detail").textContent = state.configError;
+        return;
+      }
+      if (!cfg) return;
+      const kc = cfg.keycloak;
+      const sp = cfg.spiffe;
+      const pg = cfg.permguard || {};
+
+      $("cfg-tab-spiffe").classList.toggle("active", state.cfgTab === "spiffe");
+      $("cfg-tab-kc").classList.toggle("active", state.cfgTab === "kc");
+      $("cfg-tab-pg").classList.toggle("active", state.cfgTab === "pg");
+
+      const docTitle = $("cfg-doc-title");
+      const docSubtabs = $("cfg-doc-subtabs");
+
+      if (state.cfgTab === "spiffe") {
+        $("cfg-meta-title").textContent = t("cfg.spireTitle");
+        const keyCount = sp.bundle && Array.isArray(sp.bundle.keys) ? sp.bundle.keys.length : 0;
+        $("cfg-meta-kv").innerHTML = `<tbody>
+          ${kvRowHtml(t("cfg.kv.trustDomain"), sp.trust_domain)}
+          ${kvRowHtml(t("cfg.kv.spiffeId"), sp.spiffe_id)}
+          ${kvRowHtml(t("cfg.kv.bundleEndpoint"), sp.bundle_endpoint)}
+          ${kvRowHtml(t("cfg.kv.selector"), sp.selector)}
+          ${kvRowHtml(t("cfg.kv.workloadSocket"), sp.workload_socket)}
+          ${kvRowHtml(t("cfg.kv.activeKeys"), t("cfg.kv.activeKeysVal", { n: keyCount }), false)}
+        </tbody>`;
+        docTitle.style.display = "inline-flex";
+        docTitle.textContent = t("cfg.spireDoc");
+        docSubtabs.style.display = "none";
+        setJsonEditor("cfg-doc-json-wrap", sp.bundle);
+      } else if (state.cfgTab === "kc") {
+        $("cfg-meta-title").textContent = t("cfg.kcTitle");
+        $("cfg-meta-kv").innerHTML = `<tbody>
+          ${kvRowHtml(t("cfg.kv.realm"), kc.realm)}
+          ${kvRowHtml(t("cfg.kv.issuer"), kc.issuer)}
+          ${kvRowHtml(t("cfg.kv.jwksEndpoint"), kc.jwks_endpoint)}
+          ${kvRowHtml(t("cfg.kv.tokenEndpoint"), kc.token_endpoint)}
+          ${kvRowHtml(t("cfg.kv.discoveryUrl"), kc.well_known_endpoint)}
+          ${kvRowHtml(t("cfg.kv.clientAuth"), `${kc.client_id} · ${kc.client_authenticator} (IdP: ${kc.idp_alias})`)}
+        </tbody>`;
+        docTitle.style.display = "none";
+        docSubtabs.style.display = "inline-flex";
+        docSubtabs.innerHTML = `
+          <button class="sub-tab ${state.cfgKcMode === "jwks" ? "active" : ""}" data-cfg-sub="jwks" type="button">${escapeHtml(t("cfg.kcJwks"))}</button>
+          <button class="sub-tab ${state.cfgKcMode === "discovery" ? "active" : ""}" data-cfg-sub="discovery" type="button">${escapeHtml(t("cfg.kcDiscovery"))}</button>
+        `;
+        docSubtabs.querySelectorAll("button[data-cfg-sub]").forEach((b) => {
+          b.addEventListener("click", () => { state.cfgKcMode = b.dataset.cfgSub; renderConfig(); });
+        });
+        setJsonEditor("cfg-doc-json-wrap", state.cfgKcMode === "jwks" ? kc.jwks : kc.discovery);
+      } else {
+        $("cfg-meta-title").textContent = t("cfg.pgTitle");
+        $("cfg-meta-kv").innerHTML = `<tbody>
+          ${kvRowHtml(t("cfg.kv.authorityPlane"), pg.authority_url || "—")}
+          ${kvRowHtml(t("cfg.kv.dataPlane"), pg.data_url || "—")}
+          ${kvRowHtml(t("cfg.kv.jwksEndpoint"), pg.jwks_endpoint || "—")}
+          ${kvRowHtml(t("cfg.kv.oidcSource"), pg.oidc_source || "administration/keycloak")}
+          ${kvRowHtml(t("cfg.kv.targetResource"), pg.resource || "—")}
+          ${kvRowHtml(t("cfg.kv.policyStore"), `${pg.zone || "commerce"}/${pg.ledger || "orders"}`)}
+        </tbody>`;
+        docTitle.style.display = "none";
+        docSubtabs.style.display = "inline-flex";
+        docSubtabs.innerHTML = `
+          <button class="sub-tab ${state.cfgPgMode === "jwks" ? "active" : ""}" data-cfg-sub="jwks" type="button">${escapeHtml(t("cfg.pgJwks"))}</button>
+          <button class="sub-tab ${state.cfgPgMode === "cedar" ? "active" : ""}" data-cfg-sub="cedar" type="button">${escapeHtml(t("cfg.pgCedar"))}</button>
+        `;
+        docSubtabs.querySelectorAll("button[data-cfg-sub]").forEach((b) => {
+          b.addEventListener("click", () => { state.cfgPgMode = b.dataset.cfgSub; renderConfig(); });
+        });
+        if (state.cfgPgMode === "cedar") {
+          setCodeEditor("cfg-doc-json-wrap", pg.policy_cedar || "// orders.cedar not mounted", "plaintext");
+        } else {
+          setJsonEditor("cfg-doc-json-wrap", pg.jwks || {});
+        }
+      }
+    }
+
+    function render() {
+      $("nav-svid").classList.toggle("active", state.mainTab === "svid");
+      $("nav-requests").classList.toggle("active", state.mainTab === "requests");
+      $("nav-config").classList.toggle("active", state.mainTab === "config");
+      $("view-svid").classList.toggle("active", state.mainTab === "svid");
+      $("view-requests").classList.toggle("active", state.mainTab === "requests");
+      $("view-config").classList.toggle("active", state.mainTab === "config");
+
+      $("step-1").classList.toggle("active", Boolean(state.liveSvid));
+      $("step-2").classList.toggle("active", state.transactions.length > 0);
+      $("step-3").classList.toggle("active", state.transactions.length > 0);
+      $("step-4").classList.toggle("active", state.transactions.length > 0);
+
+      renderLiveSvid();
+      renderRequestsTable();
+      if (state.mainTab === "config") renderConfig();
+      updateCountdowns();
+    }
+
+    // -------------------------------------------------------------------------
+    // API Calls
+    // -------------------------------------------------------------------------
+    function showError(msg) {
+      const el = $("error-banner");
+      el.style.display = msg ? "block" : "none";
+      el.textContent = msg || "";
+    }
+
+    function flashRotated() {
+      const pill = $("live-sync-pill");
+      pill.textContent = t("sync.rotatedAt", { time: shortTime(new Date()) });
+      pill.classList.add("flash");
+      setTimeout(() => {
+        pill.classList.remove("flash");
+        pill.textContent = t("sync.auto");
+      }, 3000);
+    }
+
+    async function loadMeta() {
+      try {
+        const res = await fetch("/api/meta");
+        if (!res.ok) return;
+        const meta = await res.json();
+        if (meta.keycloak_console_url) $("kc-console-link").href = meta.keycloak_console_url;
+      } catch (_) {}
+    }
+
+    async function pollSvid(manual = false) {
+      const btn = $("btn-refresh-svid");
+      if (manual && btn) {
+        btn.disabled = true;
+        btn.textContent = t("btn.refreshing");
+      }
+      try {
+        const res = await fetch("/api/svid");
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+        const prevToken = state.liveSvid ? state.liveSvid.token : null;
+        const rotated = Boolean(prevToken && prevToken !== data.token);
+        state.liveSvid = data;
+        state.svidError = null;
+        $("status-dot").classList.remove("err");
+        $("status-text").textContent = t("topbar.svidActive");
+        if (rotated) flashRotated();
+        renderLiveSvid();
+        updateCountdowns();
+        if (manual && btn) {
+          btn.textContent = rotated ? t("btn.rotated") : t("btn.refreshed");
+          setTimeout(() => { btn.textContent = t("btn.refreshSvid"); btn.disabled = false; }, 1000);
+        }
+      } catch (err) {
+        state.svidError = err.message;
+        $("status-dot").classList.add("err");
+        $("status-text").textContent = t("topbar.disconnected");
+        renderLiveSvid();
+        if (manual && btn) {
+          btn.textContent = t("btn.refreshSvid");
+          btn.disabled = false;
+        }
+      }
+    }
+
+    async function loadConfig() {
+      try {
+        const res = await fetch("/api/config");
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+        state.configData = data;
+        state.configError = null;
+        renderConfig();
+      } catch (err) {
+        state.configError = err.message;
+        renderConfig();
+      }
+    }
+
+    async function sendRequest() {
+      showError(null);
+      const btn = $("btn-send-request");
+      const label = $("btn-send-label");
+      const scenario = ($("scenario-select") && $("scenario-select").value) || "read";
+      const simulate = scenario === "wrong_dpop" ? "wrong_dpop" : "normal";
+      const action = scenario === "wrong_dpop" ? "read" : scenario;
+      btn.disabled = true;
+      label.innerHTML = `<span class="spinner"></span> ${escapeHtml(t("btn.running"))}`;
+      const t0 = performance.now();
+      try {
+        const res = await fetch("/api/exchange-jwt", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action, simulate }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+        const durationMs = Math.max(1, Math.round(performance.now() - t0));
+        state.liveSvid = data.svid;
+        const tx = {
+          id: state.nextTxId++,
+          time: shortTime(new Date()),
+          durationMs,
+          scenario,
+          svid: data.svid,
+          keycloak: data.keycloak,
+          permguard_jwt: data.permguard_jwt || null,
+          permguard_result: data.permguard_result || null,
+          http_trace: data.http_trace || [],
+          trust_snapshot: data.trust_snapshot || null,
+        };
+        state.transactions.unshift(tx);
+        state.mainTab = "requests";
+        render();
+      } catch (err) {
+        showError(`Pipeline execution failed:\n${err.message}`);
+      } finally {
+        btn.disabled = false;
+        label.textContent = t("btn.sendRequest");
+      }
+    }
+
+    async function copyText(text, btn) {
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+        const prev = btn.textContent;
+        btn.textContent = t("btn.copied");
+        setTimeout(() => { btn.textContent = prev; }, 1200);
+      } catch (_) {}
+    }
+
+    // -------------------------------------------------------------------------
+    // Event Listeners
+    // -------------------------------------------------------------------------
+    $("nav-svid").addEventListener("click", () => { state.mainTab = "svid"; render(); });
+    $("nav-requests").addEventListener("click", () => { state.mainTab = "requests"; render(); });
+    $("nav-config").addEventListener("click", () => {
+      state.mainTab = "config";
+      if (!state.configData) loadConfig();
+      render();
+    });
+
+    $("btn-refresh-svid").addEventListener("click", () => pollSvid(true));
+    $("btn-retry-svid").addEventListener("click", () => pollSvid(true));
+    $("btn-send-request").addEventListener("click", sendRequest);
+    $("btn-refresh-config").addEventListener("click", loadConfig);
+    $("btn-retry-config").addEventListener("click", loadConfig);
+    $("btn-clear-selection").addEventListener("click", () => {
+      state.compareIds = [];
+      renderRequestsTable();
+    });
+    $("btn-compare").addEventListener("click", openCompareDrawer);
+    $("btn-clear-tx").addEventListener("click", () => {
+      state.transactions = [];
+      state.compareIds = [];
+      closeInspectDrawer();
+      closeCompareDrawer();
+      render();
+    });
+
+    $("btn-close-inspect").addEventListener("click", closeInspectDrawer);
+    $("btn-export-tx").addEventListener("click", () => {
+      const tx = findTx(state.inspectedTxId);
+      if (!tx) return;
+      const blob = new Blob([JSON.stringify(tx, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `permguard-request-${tx.id}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    });
+    $("inspect-backdrop").addEventListener("click", (e) => { if (e.target === $("inspect-backdrop")) closeInspectDrawer(); });
+    $("btn-close-compare").addEventListener("click", closeCompareDrawer);
+    $("compare-backdrop").addEventListener("click", (e) => { if (e.target === $("compare-backdrop")) closeCompareDrawer(); });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        const inspectOpen = $("inspect-backdrop").classList.contains("open");
+        const compareOpen = $("compare-backdrop").classList.contains("open");
+        if (inspectOpen || compareOpen) {
+          closeInspectDrawer();
+          closeCompareDrawer();
+        } else if (state.mainTab === "requests" && state.compareIds.length > 0) {
+          state.compareIds = [];
+          renderRequestsTable();
+        }
+      }
+    });
+
+    $("snap-tab-flow").addEventListener("click", () => { state.snapStage = "flow"; renderInspectDrawer(); });
+    $("snap-tab-svid").addEventListener("click", () => { state.snapStage = "svid"; renderInspectDrawer(); });
+    $("snap-tab-kc").addEventListener("click", () => { state.snapStage = "kc"; renderInspectDrawer(); });
+    $("snap-tab-pg-jwt").addEventListener("click", () => { state.snapStage = "pg_jwt"; renderInspectDrawer(); });
+    $("snap-tab-pg-res").addEventListener("click", () => { state.snapStage = "pg_res"; renderInspectDrawer(); });
+    $("snap-tab-trust").addEventListener("click", () => { state.snapStage = "trust"; renderInspectDrawer(); });
+
+    $("diff-tab-svid").addEventListener("click", () => { state.diffStage = "svid"; renderCompareDrawer(); });
+    $("diff-tab-kc").addEventListener("click", () => { state.diffStage = "kc"; renderCompareDrawer(); });
+    $("diff-tab-pg-jwt").addEventListener("click", () => { state.diffStage = "pg_jwt"; renderCompareDrawer(); });
+    $("diff-tab-pg-res").addEventListener("click", () => { state.diffStage = "pg_res"; renderCompareDrawer(); });
+    $("diff-tab-trust").addEventListener("click", () => { state.diffStage = "trust"; renderCompareDrawer(); });
+    $("diff-tab-full").addEventListener("click", () => { state.diffStage = "full"; renderCompareDrawer(); });
+    $("diff-mode-side").addEventListener("click", () => { state.diffSideBySide = true; renderCompareDrawer(); });
+    $("diff-mode-inline").addEventListener("click", () => { state.diffSideBySide = false; renderCompareDrawer(); });
+
+    document.querySelectorAll(".sub-tabs").forEach((group) => {
+      const scope = group.dataset.scope;
+      const target = group.dataset.target;
+      group.querySelectorAll(".sub-tab").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const mode = btn.dataset.mode;
+          if (scope === "live" && target === "header") state.liveHeaderMode = mode;
+          if (scope === "live" && target === "payload") state.livePayloadMode = mode;
+          if (scope === "snap" && target === "header") state.snapHeaderMode = mode;
+          if (scope === "snap" && target === "payload") state.snapPayloadMode = mode;
+          if (scope === "snap-trust" && target === "doc") state.snapTrustDoc = mode;
+          if (scope === "diff-trust" && target === "doc") state.diffTrustDoc = mode;
+          if (scope === "cfg" && target === "kc") state.cfgKcMode = mode;
+          group.querySelectorAll(".sub-tab").forEach((b) => b.classList.toggle("active", b === btn));
+          if (scope === "live") renderLiveSvid();
+          if (scope === "snap" || scope === "snap-trust") renderInspectDrawer();
+          if (scope === "diff-trust") renderCompareDrawer();
+          if (scope === "cfg") renderConfig();
+        });
+      });
+    });
+
+    $("live-copy-raw").addEventListener("click", () => { if (state.liveSvid) copyText(state.liveSvid.token, $("live-copy-raw")); });
+    $("live-copy-header").addEventListener("click", () => { if (state.liveSvid) copyText(JSON.stringify(state.liveSvid.header, null, 2), $("live-copy-header")); });
+    $("live-copy-payload").addEventListener("click", () => { if (state.liveSvid) copyText(JSON.stringify(state.liveSvid.payload, null, 2), $("live-copy-payload")); });
+
+    function currentSnapJwt(tx) {
+      if (state.snapStage === "kc") return { token: tx.keycloak.access_token, header: tx.keycloak.header, payload: tx.keycloak.payload };
+      if (state.snapStage === "pg_jwt" && state.snapPgJwtSub === "dpop") return tx.permguard_jwt.dpop_proof;
+      if (state.snapStage === "pg_jwt") return { token: tx.permguard_jwt.access_token, header: tx.permguard_jwt.header, payload: tx.permguard_jwt.payload };
+      if (state.snapStage === "pg_res" && state.snapPgResSub === "dpop") return tx.permguard_result.dpop_proof;
+      return { token: tx.svid.token, header: tx.svid.header, payload: tx.svid.payload };
+    }
+
+    $("snap-copy-raw").addEventListener("click", () => {
+      const tx = findTx(state.inspectedTxId);
+      const cur = tx && currentSnapJwt(tx);
+      if (cur) copyText(cur.token, $("snap-copy-raw"));
+    });
+    $("snap-copy-header").addEventListener("click", () => {
+      const tx = findTx(state.inspectedTxId);
+      const cur = tx && currentSnapJwt(tx);
+      if (cur) copyText(JSON.stringify(cur.header, null, 2), $("snap-copy-header"));
+    });
+    $("snap-copy-payload").addEventListener("click", () => {
+      const tx = findTx(state.inspectedTxId);
+      const cur = tx && currentSnapJwt(tx);
+      if (cur) copyText(JSON.stringify(cur.payload, null, 2), $("snap-copy-payload"));
+    });
+    $("snap-copy-dec-req").addEventListener("click", () => {
+      const tx = findTx(state.inspectedTxId);
+      if (tx && tx.permguard_result) copyText(JSON.stringify(tx.permguard_result.request, null, 2), $("snap-copy-dec-req"));
+    });
+    $("snap-copy-dec-res").addEventListener("click", () => {
+      const tx = findTx(state.inspectedTxId);
+      if (tx && tx.permguard_result) copyText(JSON.stringify(tx.permguard_result.response, null, 2), $("snap-copy-dec-res"));
+    });
+
+    $("snap-copy-trust").addEventListener("click", () => {
+      const tx = findTx(state.inspectedTxId);
+      if (tx && tx.trust_snapshot) copyText(JSON.stringify(tx.trust_snapshot[state.snapTrustDoc], null, 2), $("snap-copy-trust"));
+    });
+
+    $("cfg-tab-spiffe").addEventListener("click", () => { state.cfgTab = "spiffe"; renderConfig(); });
+    $("cfg-tab-kc").addEventListener("click", () => { state.cfgTab = "kc"; renderConfig(); });
+    $("cfg-tab-pg").addEventListener("click", () => { state.cfgTab = "pg"; renderConfig(); });
+
+    $("cfg-copy-doc").addEventListener("click", () => {
+      if (!state.configData) return;
+      let text = "";
+      if (state.cfgTab === "spiffe") {
+        text = JSON.stringify(state.configData.spiffe.bundle, null, 2);
+      } else if (state.cfgTab === "kc") {
+        const obj = state.cfgKcMode === "jwks" ? state.configData.keycloak.jwks : state.configData.keycloak.discovery;
+        text = JSON.stringify(obj, null, 2);
+      } else {
+        const pg = state.configData.permguard || {};
+        text = state.cfgPgMode === "cedar" ? (pg.policy_cedar || "") : JSON.stringify(pg.jwks || {}, null, 2);
+      }
+      copyText(text, $("cfg-copy-doc"));
+    });
+
+    // Initialize static mini copy icons + delegated click handler for all [data-copy] buttons
+    document.querySelectorAll(".copy-mini").forEach((b) => { if (!b.innerHTML) b.innerHTML = COPY_ICON; });
+    document.addEventListener("click", async (e) => {
+      const btn = e.target.closest(".copy-mini[data-copy]");
+      if (!btn || !btn.dataset.copy) return;
+      e.stopPropagation();
+      try {
+        await navigator.clipboard.writeText(btn.dataset.copy);
+        btn.classList.add("copied");
+        btn.innerHTML = CHECK_ICON;
+        setTimeout(() => {
+          btn.classList.remove("copied");
+          btn.innerHTML = COPY_ICON;
+        }, 1200);
+      } catch (_) {}
+    });
+
+    $("lang-select").addEventListener("change", (e) => loadLanguage(e.target.value));
+
+    loadLanguage(state.lang).then(() => {
+      loadMeta();
+      pollSvid();
+    });
+    setInterval(pollSvid, 5000);
+    setInterval(updateCountdowns, 1000);
+  </script>
+</body>
+</html>

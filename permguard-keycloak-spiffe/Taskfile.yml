@@ -1,0 +1,27 @@
+# Copyright (c) 2022 Nitro Agility S.r.l.
+# SPDX-License-Identifier: Apache-2.0
+#
+# SPIRE + Keycloak Federated Client Authentication (SPIFFE JWT-SVID -> Keycloak JWT). See README.md.
+
+version: "3"
+
+tasks:
+  up:
+    desc: Start SPIRE, Keycloak (with SPIFFE client auth enabled), demo-api, and the jwt.io-style Web UI
+    cmds:
+      - docker compose up -d --build --wait --remove-orphans
+      - docker compose ps -a --format 'table {{"{{"}}.Service{{"}}"}}\t{{"{{"}}.State{{"}}"}}\t{{"{{"}}.Status{{"}}"}}'
+      - echo
+      - 'echo "Web UI:         http://127.0.0.1:${APP_PORT:-18100}"'
+      - 'echo "Keycloak Admin: http://127.0.0.1:${KEYCLOAK_PORT:-18080}  (admin / admin)"'
+
+  down:
+    desc: Stop and remove every container, volume, and locally built image of the example
+    cmds:
+      - docker compose down --volumes --remove-orphans
+      - docker image rm --force permguard-keycloak-spiffe/bootstrap:local permguard-keycloak-spiffe/services:local
+
+  logs:
+    desc: Follow the logs of every service
+    cmds:
+      - docker compose logs --follow

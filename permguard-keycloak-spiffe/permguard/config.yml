@@ -1,0 +1,196 @@
+# Copyright (c) 2022 Nitro Agility S.r.l.
+# SPDX-License-Identifier: Apache-2.0
+#
+# Permguard all-in-one for the SPIFFE -> Keycloak OIDC -> Permguard example.
+
+development_mode: true
+autogenerate: true
+
+assurance:
+  profile: development
+
+working_dir: /var/lib/permguard
+
+log:
+  level: info
+  format: json
+
+experimental:
+  dogwood:
+    enabled: "false"
+
+host:
+  addr: 0.0.0.0:5443
+  # No public `decision.evaluate` grant: callers must present a valid DPoP-bound Permguard JWT
+  # issued by the Authority Plane from the Keycloak OIDC Identity Source.
+  authz:
+    public: []
+
+admin:
+  addr: 127.0.0.1:5444
+  tls:
+    cert: tls/server.pem
+    key: tls/server.key
+    client_auth: credential
+
+runtime:
+  planes:
+    - platform
+    - authority
+    - audit
+    - control
+    - data
+    - inventory
+
+platform:
+  url: "https://localhost:11443"
+  identifier: "permguard://localhost/global/local/platform-plane"
+  anchor: tls/ca.pem
+
+platformPlane:
+  public:
+    http:
+      addr: 0.0.0.0:11443
+      public_url: "https://localhost:11443"
+  authority:
+    identifier: "permguard://localhost/global/local/authority-plane"
+    url: "https://localhost:8443"
+  audit:
+    identifier: "permguard://localhost/global/local/audit-plane"
+    peer: "https://audit-plane.localhost:5445"
+    url: "https://audit-plane.localhost:9443"
+    history: []
+  inventory:
+    identifier: "permguard://localhost/global/local/inventory-plane"
+    peer: "https://inventory-plane.localhost:5445"
+    url: "https://inventory-plane.localhost:10443"
+    history: []
+
+auditPlane:
+  public:
+    http:
+      enabled: true
+      addr: 0.0.0.0:9443
+      public_url: "https://audit-plane.localhost:9443"
+      tls:
+        cert: tls/audit-plane.pem
+        key: tls/audit-plane.key
+    grpc:
+      enabled: true
+      addr: 0.0.0.0:9443
+      tls:
+        cert: tls/audit-plane.pem
+        key: tls/audit-plane.key
+
+inventoryPlane:
+  public:
+    http:
+      enabled: true
+      addr: 0.0.0.0:10443
+      public_url: "https://inventory-plane.localhost:10443"
+      tls:
+        cert: tls/inventory-plane.pem
+        key: tls/inventory-plane.key
+    grpc:
+      enabled: true
+      addr: 0.0.0.0:10443
+      tls:
+        cert: tls/inventory-plane.pem
+        key: tls/inventory-plane.key
+
+authorityPlane:
+  egress:
+    allow:
+      - 172.16.0.0/12
+      - 192.168.0.0/16
+      - 10.0.0.0/8
+  public:
+    http:
+      enabled: true
+      addr: 0.0.0.0:8443
+      public_url: "https://localhost:8443"
+      tls:
+        cert: tls/authority-plane.pem
+        key: tls/authority-plane.key
+    grpc:
+      enabled: true
+      addr: 0.0.0.0:8443
+      tls:
+        cert: tls/authority-plane.pem
+        key: tls/authority-plane.key
+
+controlPlane:
+  public:
+    http:
+      enabled: true
+      addr: 0.0.0.0:6443
+      public_url: "https://localhost:6443"
+      tls:
+        cert: tls/control-plane.pem
+        key: tls/control-plane.key
+    grpc:
+      enabled: true
+      addr: 0.0.0.0:6443
+      tls:
+        cert: tls/control-plane.pem
+        key: tls/control-plane.key
+  storage:
+    gc:
+      enabled: "true"
+      interval: "1h"
+      grace: "1h"
+  decisions:
+    enabled: "true"
+
+dataPlane:
+  public:
+    http:
+      enabled: true
+      addr: 0.0.0.0:7443
+      public_url: "https://localhost:7443"
+      tls:
+        cert: tls/data-plane.pem
+        key: tls/data-plane.key
+    grpc:
+      enabled: true
+      addr: 0.0.0.0:7443
+      tls:
+        cert: tls/data-plane.pem
+        key: tls/data-plane.key
+  mirrors:
+    enabled: "true"
+    interval: "5s"
+    timeout: "1m"
+    parallelism: "4"
+  decisions:
+    cache:
+      partitions: "32"
+      bytes: "128M"
+    max_evaluations: "128"
+    log:
+      enabled: "true"
+      spool:
+        bytes: "64M"
+        age: "24h"
+      mode: "required"
+      sample: { permits: "1.0" }
+
+limits:
+  peer_exempt:
+    - 172.16.0.0/12
+    - 192.168.0.0/16
+    - 10.0.0.0/8
+
+operations:
+  keys:
+    enabled: true
+    publish_ahead: 5m
+    rotate_every: 1h
+    retain: 1d
+  secrets:
+    provider: directory
+  audit:
+    pseudonym:
+      enabled: true
+      key_ref: audit-pseudonym
+      key_version: "v1"

@@ -5,10 +5,25 @@
 # `up-<example>` starts it, `down-<example>` removes everything it created.
 
 .DEFAULT_GOAL := help
-.PHONY: help up-permguard-spiffe up-permguard-spiffe-admin down-permguard-spiffe
+.PHONY: help site site-serve site-capture up-permguard-keycloak-spiffe down-permguard-keycloak-spiffe up-permguard-spiffe up-permguard-spiffe-admin down-permguard-spiffe
 
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{ printf "  %-30s %s\n", $$1, $$2 }'
+
+site: ## Build the static multi-example snapshot site into ./site/
+	@python3 site-gen/build_site.py
+
+site-serve: site ## Build and preview the static site on http://127.0.0.1:18200
+	@python3 -m http.server 18200 --bind 127.0.0.1 --directory site
+
+site-capture: ## Refresh the permguard-keycloak-spiffe snapshot from a running stack
+	@python3 site-gen/capture_keycloak_spiffe.py
+
+up-permguard-keycloak-spiffe: ## Start the SPIFFE + Keycloak + Permguard DPoP example
+	@task -d permguard-keycloak-spiffe up
+
+down-permguard-keycloak-spiffe: ## Remove everything the SPIFFE + Keycloak + Permguard example created
+	@task -d permguard-keycloak-spiffe down
 
 up-permguard-spiffe: ## Start the Permguard and SPIFFE example, with a SPIRE and a Permguard of its own
 	@$(MAKE) --no-print-directory -C permguard-spiffe up-all
