@@ -17,7 +17,7 @@ OUT_TLS="/run/permguard-tls"
 KC_ISSUER="${KEYCLOAK_ISSUER:-https://keycloak:8443/realms/permguard-demo}"
 WORKLOAD_SPIFFE_ID="spiffe://${TRUST_DOMAIN:-permguard.demo}/workload/demo-api"
 
-PARTITION="permguard://localhost/global/local"
+PARTITION="permguard://cluster.local/global/default"
 PLATFORM="${PARTITION}/platform-plane"
 CONTROL_PLANE="${PARTITION}/control-plane/local"
 DATA_PLANE="${PARTITION}/data-plane/local"

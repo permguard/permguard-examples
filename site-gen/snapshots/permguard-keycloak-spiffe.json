@@ -447,7 +447,7 @@
       "data_url": "https://permguard:7443",
       "jwks_endpoint": "https://permguard:8443/authority/v1/keys",
       "oidc_source": "administration/keycloak",
-      "resource": "permguard://localhost/global/local/data-plane/local",
+      "resource": "permguard://cluster.local/global/default/data-plane/local",
       "zone": "commerce",
       "ledger": "orders",
       "jwks": {
@@ -602,7 +602,7 @@
       "permguard_jwt": {
         "issuer": "https://localhost:8443",
         "token_endpoint": "https://permguard:8443/authority/v1/token",
-        "resource": "permguard://localhost/global/local/data-plane/local",
+        "resource": "permguard://cluster.local/global/default/data-plane/local",
         "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
         "access_token": "eyJhbGciOiJFZERTQSIsImtpZCI6IjAxYTJhN2Y5LTkzNjgtNzE4My1iODlmLTU1ZDc5MTIwZGRmNy5hdXRob3JpdHkudG9rZW5zOmNwQU5oaVFUUUVXMjZfM2lmX2ppMkw5WU1XV05VQUVIbFZURjY1NlRVNzAiLCJ0eXAiOiJhdCtqd3QifQ.eyJpc3MiOiJodHRwczovL2xvY2FsaG9zdDo4NDQzIiwic3ViIjoicGVybWd1YXJkOi8vbG9jYWxob3N0L2dsb2JhbC9sb2NhbC9hdXRob3JpdHktcGxhbmUvdGVuYW50cy9hcHBsaWNhdGlvbi93b3JrbG9hZC9kZW1vLWFwaSIsImNsaWVudF9pZCI6InBlcm1ndWFyZDovL2xvY2FsaG9zdC9nbG9iYWwvbG9jYWwvYXV0aG9yaXR5LXBsYW5lL3RlbmFudHMvYXBwbGljYXRpb24vd29ya2xvYWQvZGVtby1hcGkiLCJhdWQiOiJwZXJtZ3VhcmQ6Ly9sb2NhbGhvc3QvZ2xvYmFsL2xvY2FsL2RhdGEtcGxhbmUvbG9jYWwiLCJzY29wZSI6ImRlY2lzaW9uLmV2YWx1YXRlIiwiYXV0aG9yaXphdGlvbl9kZXRhaWxzIjpbeyJ0eXBlIjoiaHR0cHM6Ly9wZXJtZ3VhcmQuY29tL2F1dGhvcml6YXRpb24tZGV0YWlscy9zY29wZSIsInNlbGVjdG9yIjoicGxhbmUvZGF0YS90ZW5hbnQvYXBwbGljYXRpb24vcHJvZmlsZS9uYXRpdmUvKiIsImFjdGlvbnMiOlsiZGVjaXNpb24uZXZhbHVhdGUiXX1dLCJpYXQiOjE3OTgxMzcyOTYsIm5iZiI6MTc5ODEzNzI5NiwiZXhwIjoxNzk4MTM3ODk2LCJqdGkiOiIwMWEyYTk1NS1iNDgwLTc5NTctOTI3Zi1mMjAzZGQ1MDJmMWEiLCJzdGF0dXMiOnsic3RhdHVzX2xpc3QiOnsiaWR4IjoxMTYsInVyaSI6Imh0dHBzOi8vbG9jYWxob3N0Ojg0NDMvYXV0aG9yaXR5L3YxL3N0YXR1cy1saXN0cy8wMWEyYTdmOS1iYTc4LTdlNzUtODA2YS03MzdkMTRkYjZhZjAifX0sInBlcm1ndWFyZF9pZGVudGl0eV9zb3VyY2UiOnsibmFtZSI6ImtleWNsb2FrIiwidGVuYW50IjoiYWRtaW5pc3RyYXRpb24iLCJtZXRob2QiOiJwcml2YXRlX2tleV9qd3QiLCJzdWJqZWN0Ijoic3BpZmZlOi8vcGVybWd1YXJkLmRlbW8vd29ya2xvYWQvZGVtby1hcGkifSwicGVybWd1YXJkX3RlbmFudCI6eyJpZCI6ImFwcGxpY2F0aW9uIiwidHlwZSI6ImFwcGxpY2F0aW9uIn0sImNuZiI6eyJqa3QiOiJScFZNMDhVeFd3eXRTMEx3VEZVd2hjSEpqTVNrNWJQN1oxNGNVYkVfMXQ4In19.vxhI1usnmgHbNV0JxgOvnYg-fWg-cEacQyeQBv8MvaVH6bscgn_2M-ehBlmKMrYC0OL-u2u0BKucs8eBjclDBA",
         "token_type": "DPoP",
@@ -614,9 +614,9 @@
         },
         "payload": {
           "iss": "https://localhost:8443",
-          "sub": "permguard://localhost/global/local/authority-plane/tenants/application/workload/demo-api",
-          "client_id": "permguard://localhost/global/local/authority-plane/tenants/application/workload/demo-api",
-          "aud": "permguard://localhost/global/local/data-plane/local",
+          "sub": "permguard://cluster.local/global/default/authority-plane/tenants/application/workload/demo-api",
+          "client_id": "permguard://cluster.local/global/default/authority-plane/tenants/application/workload/demo-api",
+          "aud": "permguard://cluster.local/global/default/data-plane/local",
           "scope": "decision.evaluate",
           "authorization_details": [
             {
@@ -1568,7 +1568,7 @@
       "permguard_jwt": {
         "issuer": "https://localhost:8443",
         "token_endpoint": "https://permguard:8443/authority/v1/token",
-        "resource": "permguard://localhost/global/local/data-plane/local",
+        "resource": "permguard://cluster.local/global/default/data-plane/local",
         "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
         "access_token": "eyJhbGciOiJFZERTQSIsImtpZCI6IjAxYTJhN2Y5LTkzNjgtNzE4My1iODlmLTU1ZDc5MTIwZGRmNy5hdXRob3JpdHkudG9rZW5zOmNwQU5oaVFUUUVXMjZfM2lmX2ppMkw5WU1XV05VQUVIbFZURjY1NlRVNzAiLCJ0eXAiOiJhdCtqd3QifQ.eyJpc3MiOiJodHRwczovL2xvY2FsaG9zdDo4NDQzIiwic3ViIjoicGVybWd1YXJkOi8vbG9jYWxob3N0L2dsb2JhbC9sb2NhbC9hdXRob3JpdHktcGxhbmUvdGVuYW50cy9hcHBsaWNhdGlvbi93b3JrbG9hZC9kZW1vLWFwaSIsImNsaWVudF9pZCI6InBlcm1ndWFyZDovL2xvY2FsaG9zdC9nbG9iYWwvbG9jYWwvYXV0aG9yaXR5LXBsYW5lL3RlbmFudHMvYXBwbGljYXRpb24vd29ya2xvYWQvZGVtby1hcGkiLCJhdWQiOiJwZXJtZ3VhcmQ6Ly9sb2NhbGhvc3QvZ2xvYmFsL2xvY2FsL2RhdGEtcGxhbmUvbG9jYWwiLCJzY29wZSI6ImRlY2lzaW9uLmV2YWx1YXRlIiwiYXV0aG9yaXphdGlvbl9kZXRhaWxzIjpbeyJ0eXBlIjoiaHR0cHM6Ly9wZXJtZ3VhcmQuY29tL2F1dGhvcml6YXRpb24tZGV0YWlscy9zY29wZSIsInNlbGVjdG9yIjoicGxhbmUvZGF0YS90ZW5hbnQvYXBwbGljYXRpb24vcHJvZmlsZS9uYXRpdmUvKiIsImFjdGlvbnMiOlsiZGVjaXNpb24uZXZhbHVhdGUiXX1dLCJpYXQiOjE3OTgxMzcyOTYsIm5iZiI6MTc5ODEzNzI5NiwiZXhwIjoxNzk4MTM3ODk2LCJqdGkiOiIwMWEyYTk1NS1iNDgwLTczZmQtYjFjOS1kOTI0MWE0ODM1ZTUiLCJzdGF0dXMiOnsic3RhdHVzX2xpc3QiOnsiaWR4IjoxMzQsInVyaSI6Imh0dHBzOi8vbG9jYWxob3N0Ojg0NDMvYXV0aG9yaXR5L3YxL3N0YXR1cy1saXN0cy8wMWEyYTdmOS1iZTYwLTdhMDUtOTZhOS1lMDA1NjE2NjVjNTMifX0sInBlcm1ndWFyZF9pZGVudGl0eV9zb3VyY2UiOnsibmFtZSI6ImtleWNsb2FrIiwidGVuYW50IjoiYWRtaW5pc3RyYXRpb24iLCJtZXRob2QiOiJwcml2YXRlX2tleV9qd3QiLCJzdWJqZWN0Ijoic3BpZmZlOi8vcGVybWd1YXJkLmRlbW8vd29ya2xvYWQvZGVtby1hcGkifSwicGVybWd1YXJkX3RlbmFudCI6eyJpZCI6ImFwcGxpY2F0aW9uIiwidHlwZSI6ImFwcGxpY2F0aW9uIn0sImNuZiI6eyJqa3QiOiI5ZV9OU0pHeXlYbTBHTUMydk1UcFhhMFJPTVVXZkhnRkFyUkpXdVJKTXpzIn19.DIxp77PCS8dmQ1q0_4t86efKyG2O7XpeGJ3EhbnQUk1KNVe0B3xmTjzJdXdYLuZhBne0ihIHxFgJ2NTq2v7FDA",
         "token_type": "DPoP",
@@ -1580,9 +1580,9 @@
         },
         "payload": {
           "iss": "https://localhost:8443",
-          "sub": "permguard://localhost/global/local/authority-plane/tenants/application/workload/demo-api",
-          "client_id": "permguard://localhost/global/local/authority-plane/tenants/application/workload/demo-api",
-          "aud": "permguard://localhost/global/local/data-plane/local",
+          "sub": "permguard://cluster.local/global/default/authority-plane/tenants/application/workload/demo-api",
+          "client_id": "permguard://cluster.local/global/default/authority-plane/tenants/application/workload/demo-api",
+          "aud": "permguard://cluster.local/global/default/data-plane/local",
           "scope": "decision.evaluate",
           "authorization_details": [
             {
@@ -2534,7 +2534,7 @@
       "permguard_jwt": {
         "issuer": "https://localhost:8443",
         "token_endpoint": "https://permguard:8443/authority/v1/token",
-        "resource": "permguard://localhost/global/local/data-plane/local",
+        "resource": "permguard://cluster.local/global/default/data-plane/local",
         "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
         "access_token": "eyJhbGciOiJFZERTQSIsImtpZCI6IjAxYTJhN2Y5LTkzNjgtNzE4My1iODlmLTU1ZDc5MTIwZGRmNy5hdXRob3JpdHkudG9rZW5zOmNwQU5oaVFUUUVXMjZfM2lmX2ppMkw5WU1XV05VQUVIbFZURjY1NlRVNzAiLCJ0eXAiOiJhdCtqd3QifQ.eyJpc3MiOiJodHRwczovL2xvY2FsaG9zdDo4NDQzIiwic3ViIjoicGVybWd1YXJkOi8vbG9jYWxob3N0L2dsb2JhbC9sb2NhbC9hdXRob3JpdHktcGxhbmUvdGVuYW50cy9hcHBsaWNhdGlvbi93b3JrbG9hZC9kZW1vLWFwaSIsImNsaWVudF9pZCI6InBlcm1ndWFyZDovL2xvY2FsaG9zdC9nbG9iYWwvbG9jYWwvYXV0aG9yaXR5LXBsYW5lL3RlbmFudHMvYXBwbGljYXRpb24vd29ya2xvYWQvZGVtby1hcGkiLCJhdWQiOiJwZXJtZ3VhcmQ6Ly9sb2NhbGhvc3QvZ2xvYmFsL2xvY2FsL2RhdGEtcGxhbmUvbG9jYWwiLCJzY29wZSI6ImRlY2lzaW9uLmV2YWx1YXRlIiwiYXV0aG9yaXphdGlvbl9kZXRhaWxzIjpbeyJ0eXBlIjoiaHR0cHM6Ly9wZXJtZ3VhcmQuY29tL2F1dGhvcml6YXRpb24tZGV0YWlscy9zY29wZSIsInNlbGVjdG9yIjoicGxhbmUvZGF0YS90ZW5hbnQvYXBwbGljYXRpb24vcHJvZmlsZS9uYXRpdmUvKiIsImFjdGlvbnMiOlsiZGVjaXNpb24uZXZhbHVhdGUiXX1dLCJpYXQiOjE3OTgxMzcyOTYsIm5iZiI6MTc5ODEzNzI5NiwiZXhwIjoxNzk4MTM3ODk2LCJqdGkiOiIwMWEyYTk1NS1iNDgwLTdjMjMtODhhMi03MmY3NjJiNGYyMDgiLCJzdGF0dXMiOnsic3RhdHVzX2xpc3QiOnsiaWR4IjoxMTcsInVyaSI6Imh0dHBzOi8vbG9jYWxob3N0Ojg0NDMvYXV0aG9yaXR5L3YxL3N0YXR1cy1saXN0cy8wMWEyYTdmOS1iYTc4LTdlNzUtODA2YS03MzdkMTRkYjZhZjAifX0sInBlcm1ndWFyZF9pZGVudGl0eV9zb3VyY2UiOnsibmFtZSI6ImtleWNsb2FrIiwidGVuYW50IjoiYWRtaW5pc3RyYXRpb24iLCJtZXRob2QiOiJwcml2YXRlX2tleV9qd3QiLCJzdWJqZWN0Ijoic3BpZmZlOi8vcGVybWd1YXJkLmRlbW8vd29ya2xvYWQvZGVtby1hcGkifSwicGVybWd1YXJkX3RlbmFudCI6eyJpZCI6ImFwcGxpY2F0aW9uIiwidHlwZSI6ImFwcGxpY2F0aW9uIn0sImNuZiI6eyJqa3QiOiJpNHlSdkFSS1ZMWDNjX0RydTZ0VUc2LU5laENIRHpqMkNreUtfWFZfSVdZIn19.bF5_Yt4hK95oNNj7GQ-I22wcM7jUgJPW9YECKDO4GeyvkjpJDu7wgS242qpQvxJR6GmTUx6S68M8E9PdN-QUBw",
         "token_type": "DPoP",
@@ -2546,9 +2546,9 @@
         },
         "payload": {
           "iss": "https://localhost:8443",
-          "sub": "permguard://localhost/global/local/authority-plane/tenants/application/workload/demo-api",
-          "client_id": "permguard://localhost/global/local/authority-plane/tenants/application/workload/demo-api",
-          "aud": "permguard://localhost/global/local/data-plane/local",
+          "sub": "permguard://cluster.local/global/default/authority-plane/tenants/application/workload/demo-api",
+          "client_id": "permguard://cluster.local/global/default/authority-plane/tenants/application/workload/demo-api",
+          "aud": "permguard://cluster.local/global/default/data-plane/local",
           "scope": "decision.evaluate",
           "authorization_details": [
             {
@@ -3494,7 +3494,7 @@
       "permguard_jwt": {
         "issuer": "https://localhost:8443",
         "token_endpoint": "https://permguard:8443/authority/v1/token",
-        "resource": "permguard://localhost/global/local/data-plane/local",
+        "resource": "permguard://cluster.local/global/default/data-plane/local",
         "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
         "access_token": "eyJhbGciOiJFZERTQSIsImtpZCI6IjAxYTJhN2Y5LTkzNjgtNzE4My1iODlmLTU1ZDc5MTIwZGRmNy5hdXRob3JpdHkudG9rZW5zOmNwQU5oaVFUUUVXMjZfM2lmX2ppMkw5WU1XV05VQUVIbFZURjY1NlRVNzAiLCJ0eXAiOiJhdCtqd3QifQ.eyJpc3MiOiJodHRwczovL2xvY2FsaG9zdDo4NDQzIiwic3ViIjoicGVybWd1YXJkOi8vbG9jYWxob3N0L2dsb2JhbC9sb2NhbC9hdXRob3JpdHktcGxhbmUvdGVuYW50cy9hcHBsaWNhdGlvbi93b3JrbG9hZC9kZW1vLWFwaSIsImNsaWVudF9pZCI6InBlcm1ndWFyZDovL2xvY2FsaG9zdC9nbG9iYWwvbG9jYWwvYXV0aG9yaXR5LXBsYW5lL3RlbmFudHMvYXBwbGljYXRpb24vd29ya2xvYWQvZGVtby1hcGkiLCJhdWQiOiJwZXJtZ3VhcmQ6Ly9sb2NhbGhvc3QvZ2xvYmFsL2xvY2FsL2RhdGEtcGxhbmUvbG9jYWwiLCJzY29wZSI6ImRlY2lzaW9uLmV2YWx1YXRlIiwiYXV0aG9yaXphdGlvbl9kZXRhaWxzIjpbeyJ0eXBlIjoiaHR0cHM6Ly9wZXJtZ3VhcmQuY29tL2F1dGhvcml6YXRpb24tZGV0YWlscy9zY29wZSIsInNlbGVjdG9yIjoicGxhbmUvZGF0YS90ZW5hbnQvYXBwbGljYXRpb24vcHJvZmlsZS9uYXRpdmUvKiIsImFjdGlvbnMiOlsiZGVjaXNpb24uZXZhbHVhdGUiXX1dLCJpYXQiOjE3OTgxMzcyOTYsIm5iZiI6MTc5ODEzNzI5NiwiZXhwIjoxNzk4MTM3ODk2LCJqdGkiOiIwMWEyYTk1NS1iNDgwLTdkNjYtYjA3Zi1kNGE2Mjk1ZDNlMmUiLCJzdGF0dXMiOnsic3RhdHVzX2xpc3QiOnsiaWR4IjoxMjIsInVyaSI6Imh0dHBzOi8vbG9jYWxob3N0Ojg0NDMvYXV0aG9yaXR5L3YxL3N0YXR1cy1saXN0cy8wMWEyYTdmOS1iYTc4LTdlY2YtODU0Ni1jMDBlZGJkYWUxYTQifX0sInBlcm1ndWFyZF9pZGVudGl0eV9zb3VyY2UiOnsibmFtZSI6ImtleWNsb2FrIiwidGVuYW50IjoiYWRtaW5pc3RyYXRpb24iLCJtZXRob2QiOiJwcml2YXRlX2tleV9qd3QiLCJzdWJqZWN0Ijoic3BpZmZlOi8vcGVybWd1YXJkLmRlbW8vd29ya2xvYWQvZGVtby1hcGkifSwicGVybWd1YXJkX3RlbmFudCI6eyJpZCI6ImFwcGxpY2F0aW9uIiwidHlwZSI6ImFwcGxpY2F0aW9uIn0sImNuZiI6eyJqa3QiOiJsN2xxcDREOXFOZnp1ZkstaThZeU83a3V4ejlEZFdnQ1hkbTRIbFlxa0VrIn19.QLNZgqZoWJk_FufKTS-9-52vPJSOlt84CFR-gph9TNmnuuBb9mfGzuXqCYxFa1GUoMykHjr7xxZotzacVMdaAw",
         "token_type": "DPoP",
@@ -3506,9 +3506,9 @@
         },
         "payload": {
           "iss": "https://localhost:8443",
-          "sub": "permguard://localhost/global/local/authority-plane/tenants/application/workload/demo-api",
-          "client_id": "permguard://localhost/global/local/authority-plane/tenants/application/workload/demo-api",
-          "aud": "permguard://localhost/global/local/data-plane/local",
+          "sub": "permguard://cluster.local/global/default/authority-plane/tenants/application/workload/demo-api",
+          "client_id": "permguard://cluster.local/global/default/authority-plane/tenants/application/workload/demo-api",
+          "aud": "permguard://cluster.local/global/default/data-plane/local",
           "scope": "decision.evaluate",
           "authorization_details": [
             {

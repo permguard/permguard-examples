@@ -185,7 +185,7 @@ services:
       PERMGUARD_AUTHORITY_PUBLIC_URL: https://localhost:8443
       PERMGUARD_DATA_PUBLIC_URL: https://localhost:7443
       PERMGUARD_CA_FILE: /run/permguard-tls/ca.pem
-      PERMGUARD_DATA_RESOURCE: permguard://localhost/global/local/data-plane/local
+      PERMGUARD_DATA_RESOURCE: permguard://cluster.local/global/default/data-plane/local
       PERMGUARD_ZONE: commerce
       PERMGUARD_LEDGER: orders
     volumes:
