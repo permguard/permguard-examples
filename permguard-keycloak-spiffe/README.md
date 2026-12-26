@@ -29,10 +29,13 @@ A self-contained local example demonstrating **4-stage secretless workload authe
   Permguard Data Plane PDP ── evaluates Cedar policy (`commerce/orders`) -> PERMIT / DENY
 ```
 
+Keycloak serves HTTPS under the example's own CA.
+Permguard is given that CA as the `keycloak` Identity Source's `tls.anchor`, so it trusts Keycloak's certificate for that source's fetches alone, the discovery document and the JWKS, and nothing else of Permguard trusts it.
+
 ## Quick Start
 
 ```bash
-task up
+task local:up
 ```
 
 Then open:
@@ -48,11 +51,11 @@ By default, `docker-compose.yml` uses `ghcr.io/permguard/permguard/all-in-one:0.
 To test against locally built images:
 
 ```bash
-PERMGUARD_IMAGE=permguard:local PERMGUARD_CLI_IMAGE=permguard-cli:local task up
+PERMGUARD_IMAGE=permguard:local PERMGUARD_CLI_IMAGE=permguard-cli:local task local:up
 ```
 
 ## Cleanup
 
 ```bash
-task down
+task local:down
 ```

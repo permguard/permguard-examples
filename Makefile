@@ -20,10 +20,10 @@ site-capture: ## Refresh the permguard-keycloak-spiffe snapshot from a running s
 	@python3 site-gen/capture_keycloak_spiffe.py
 
 up-permguard-keycloak-spiffe: ## Start the SPIFFE + Keycloak + Permguard DPoP example
-	@task -d permguard-keycloak-spiffe up
+	@task -d permguard-keycloak-spiffe local:up
 
 down-permguard-keycloak-spiffe: ## Remove everything the SPIFFE + Keycloak + Permguard example created
-	@task -d permguard-keycloak-spiffe down
+	@task -d permguard-keycloak-spiffe local:down
 
 up-permguard-spiffe: ## Start the Permguard and SPIFFE example, with a SPIRE and a Permguard of its own
 	@$(MAKE) --no-print-directory -C permguard-spiffe up-all

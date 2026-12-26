@@ -4,7 +4,8 @@
 #
 # Configures Permguard (permguard:local) at startup:
 #   1. waits for Permguard's development TLS authority and Platform Plane;
-#   2. registers Keycloak (`https://keycloak:8443/realms/permguard-demo`) as an OIDC Identity Source;
+#   2. registers Keycloak (`https://keycloak:8443/realms/permguard-demo`) as an OIDC Identity Source,
+#      Keycloak's CA as its `tls.anchor`, trusted for that source's fetches alone;
 #   3. creates the `demo-api` workload identity mapped from Keycloak's `spiffe_id` claim and grants it
 #      Data Plane `evaluator` permission;
 #   4. creates zone `commerce` + ledger `orders` and pushes the Cedar policy;
@@ -15,6 +16,7 @@ set -euo pipefail
 TLS_DIR="/var/lib/permguard/tls"
 OUT_TLS="/run/permguard-tls"
 KC_ISSUER="${KEYCLOAK_ISSUER:-https://keycloak:8443/realms/permguard-demo}"
+KC_CA="${KEYCLOAK_CA_FILE:-/etc/keycloak-tls/kc-ca.pem}"
 WORKLOAD_SPIFFE_ID="spiffe://${TRUST_DOMAIN:-permguard.demo}/global/local-region/platform/identity-pool/default/workload/demo-api"
 
 # Community's defaults: the org `cluster.local`, the partition `global`, the region `local-region`, the
@@ -89,6 +91,11 @@ name: keycloak
 kind: oidc
 issuer: ${KC_ISSUER}
 audience: account
+# Keycloak's own CA, read by the CLI and sent as the source's `tls.anchor.pem`: Permguard verifies
+# Keycloak's discovery document and JWKS under it alone, never under its platform roots.
+tls:
+  anchor:
+    file: ${KC_CA}
 algorithms:
   - RS256
 claim: spiffe_id

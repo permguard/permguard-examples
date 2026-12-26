@@ -6,6 +6,10 @@
 #   2. Keycloak JWT        demo-api ──► Keycloak HTTPS :8443 /token (jwt-spiffe, no client_secret)
 #   3. Permguard JWT       demo-api ──► Permguard Authority :8443 /authority/v1/token (OIDC jwt-bearer + DPoP)
 #   4. Permguard Decision  demo-api ──► Permguard Data Plane :7443 /access/v1/evaluation (DPoP + Cedar policy)
+#
+# Keycloak serves HTTPS under the example's own CA, kc-ca.pem. Permguard is given that CA as the
+# `keycloak` Identity Source's `tls.anchor` (bootstrap/permguard-setup.sh): it trusts Keycloak's
+# certificate for that source's fetches alone, and the all-in-one's own trust store is left as it is.
 
 name: permguard-keycloak-spiffe
 
@@ -137,11 +141,8 @@ services:
   permguard:
     <<: *hardened
     image: ${PERMGUARD_IMAGE:-ghcr.io/permguard/permguard/all-in-one:${PERMGUARD_VERSION:-0.4.1}}
-    environment:
-      SSL_CERT_FILE: /etc/keycloak-tls/kc-ca.pem
     volumes:
       - ./permguard/config.yml:/etc/permguard/config.yml:ro
-      - keycloak-tls:/etc/keycloak-tls:ro
       - permguard-data:/var/lib/permguard
     depends_on:
       keycloak-setup: { condition: service_completed_successfully }
@@ -155,8 +156,11 @@ services:
     command: ["permguard-setup.sh"]
     environment:
       KEYCLOAK_ISSUER: https://keycloak:8443/realms/permguard-demo
+      # Keycloak's CA, which the Identity Source names as its `tls.anchor`.
+      KEYCLOAK_CA_FILE: /etc/keycloak-tls/kc-ca.pem
       TRUST_DOMAIN: permguard.demo
     volumes:
+      - keycloak-tls:/etc/keycloak-tls:ro
       - permguard-data:/var/lib/permguard:ro
       - permguard-tls:/run/permguard-tls
       - ./permguard/policy:/etc/permguard-policy:ro
