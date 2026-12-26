@@ -34,7 +34,7 @@ PG_DATA_URL = os.environ.get("PERMGUARD_DATA_URL", "https://permguard:7443").rst
 PG_AUTHORITY_PUBLIC_URL = os.environ.get("PERMGUARD_AUTHORITY_PUBLIC_URL", "https://localhost:8443").rstrip("/")
 PG_DATA_PUBLIC_URL = os.environ.get("PERMGUARD_DATA_PUBLIC_URL", "https://localhost:7443").rstrip("/")
 PG_CA_FILE = os.environ.get("PERMGUARD_CA_FILE", "/run/permguard-tls/ca.pem")
-PG_DATA_RESOURCE = os.environ.get("PERMGUARD_DATA_RESOURCE", "permguard://cluster.local/global/default/data-plane/local")
+PG_DATA_RESOURCE = os.environ.get("PERMGUARD_DATA_RESOURCE", "permguard://cluster.local/global/local-region/platform/data-plane/default")
 PG_ZONE = os.environ.get("PERMGUARD_ZONE", "commerce")
 PG_LEDGER = os.environ.get("PERMGUARD_LEDGER", "orders")
 
@@ -317,7 +317,7 @@ def _evaluate_permguard_decision(
 ) -> dict:
     roles = kc_payload.get("realm_access", {}).get("roles", [])
     eval_request = {
-        "tenant": "application",
+        "tenant": "platform",
         "zone": PG_ZONE,
         "ledger": PG_LEDGER,
         "subject": {

@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 ARG SPIRE_VERSION=1.16.0
-ARG PERMGUARD_VERSION=latest
+ARG PERMGUARD_VERSION=0.6.0
 ARG PERMGUARD_CLI_IMAGE=ghcr.io/permguard/permguard/cli:${PERMGUARD_VERSION}
 
 FROM ghcr.io/spiffe/spire-server:${SPIRE_VERSION} AS spire

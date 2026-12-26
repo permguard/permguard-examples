@@ -11,7 +11,7 @@ A self-contained local example demonstrating **4-stage secretless workload authe
   Web UI (:18100)
         │  POST /api/exchange-jwt
         ▼
-  demo-api (SPIFFE ID: spiffe://permguard.demo/workload/demo-api)
+  demo-api (SPIFFE ID: spiffe://permguard.demo/global/local-region/platform/identity-pool/default/workload/demo-api)
         │  1. Fetch short-lived JWT-SVID from SPIRE Workload API
         ▼
   SPIRE Agent / Server (trust domain: permguard.demo)
@@ -44,7 +44,8 @@ Click **Send Request** to execute the full 4-stage pipeline and inspect or diff 
 
 ### Testing with a local Permguard build
 
-By default, `docker-compose.yml` uses `ghcr.io/permguard/permguard/all-in-one:latest` and `ghcr.io/permguard/permguard/cli:latest`. To test against locally built images:
+By default, `docker-compose.yml` uses `ghcr.io/permguard/permguard/all-in-one:0.6.0` and `ghcr.io/permguard/permguard/cli:0.6.0`, the first release whose identifiers are Permguard IDs (`permguard://cluster.local/global/local-region/platform/…`).
+To test against locally built images:
 
 ```bash
 PERMGUARD_IMAGE=permguard:local PERMGUARD_CLI_IMAGE=permguard-cli:local task up

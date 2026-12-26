@@ -13,7 +13,7 @@ set -euo pipefail
 
 trust_domain="${TRUST_DOMAIN:-permguard.demo}"
 agent_id="spiffe://${trust_domain}/agent/docker"
-api_spiffe_id="spiffe://${trust_domain}/workload/demo-api"
+api_spiffe_id="spiffe://${trust_domain}/global/local-region/platform/identity-pool/default/workload/demo-api"
 out=/run/spire/bootstrap
 kc_tls=/etc/keycloak-tls
 

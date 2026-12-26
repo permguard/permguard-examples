@@ -15,12 +15,16 @@ set -euo pipefail
 TLS_DIR="/var/lib/permguard/tls"
 OUT_TLS="/run/permguard-tls"
 KC_ISSUER="${KEYCLOAK_ISSUER:-https://keycloak:8443/realms/permguard-demo}"
-WORKLOAD_SPIFFE_ID="spiffe://${TRUST_DOMAIN:-permguard.demo}/workload/demo-api"
+WORKLOAD_SPIFFE_ID="spiffe://${TRUST_DOMAIN:-permguard.demo}/global/local-region/platform/identity-pool/default/workload/demo-api"
 
-PARTITION="permguard://cluster.local/global/default"
+# Community's defaults: the org `cluster.local`, the partition `global`, the region `local-region`, the
+# tenant `platform`, the Control and Data Plane `default` as the configuration names them, and the
+# identity pool `default`, which holds the workload.
+PARTITION="permguard://cluster.local/global/local-region/platform"
+POOL="${PARTITION}/identity-pool/default"
 PLATFORM="${PARTITION}/platform-plane"
-CONTROL_PLANE="${PARTITION}/control-plane/local"
-DATA_PLANE="${PARTITION}/data-plane/local"
+CONTROL_PLANE="${PARTITION}/control-plane/default"
+DATA_PLANE="${PARTITION}/data-plane/default"
 
 log() { printf '%s permguard-setup: %s\n' "$(date -u +%H:%M:%S)" "$*" >&2; }
 
@@ -56,22 +60,29 @@ admin() {
         "$@"
 }
 
+# The Platform Plane may answer before the Authority Plane listens: wait until the administrator gets a token.
+until admin authority whoami >/dev/null 2>&1; do
+    [ "${SECONDS}" -lt "${deadline}" ] || { log "Permguard's Authority Plane never issued the administrator a token"; exit 1; }
+    sleep 1
+done
+
 # 1. Administrator permissions for Control Plane & Host
 DISCOVERY="$(permguard --tls-ca-file "${TLS_DIR}/ca.pem" discover http://localhost:5443 || true)"
 HOST_ID="$(printf '%s\n' "${DISCOVERY}" | sed -n 's/^  host: *\([0-9a-f-]*\)$/\1/p' | head -n 1)"
 HOST="${PARTITION}/host/${HOST_ID}"
 
-NATIVE="plane/control/tenant/application/profile/native/*"
-admin authority identities permissions attach administrator --tenant administration \
+NATIVE="plane/control/tenant/platform/profile/native/*"
+admin authority identities permissions attach administrator \
     --resource "${HOST}" --permission "operator@host" >/dev/null 2>&1 || true
-admin authority identities permissions attach administrator --tenant administration \
+admin authority identities permissions attach administrator \
     --resource "${CONTROL_PLANE}" \
     --permission "zone-manager@plane/control/*" \
     --permission "ledger-manager@${NATIVE}" \
     --permission "ledger-pusher@${NATIVE}" \
     --permission "evidence-reader@${NATIVE}" >/dev/null 2>&1 || true
 
-# 2. Register Keycloak as an OIDC Identity Source (maps Keycloak's `spiffe_id` claim -> Permguard workload ID)
+# 2. Register Keycloak as an OIDC Identity Source of type `application` (maps Keycloak's `spiffe_id` claim -> the
+#    workload's Permguard ID in the pool `default`): it vouches for workloads of type `application` only.
 OIDC_FILE="/tmp/keycloak-oidc.yml"
 cat >"${OIDC_FILE}" <<EOF
 name: keycloak
@@ -83,22 +94,22 @@ algorithms:
 claim: spiffe_id
 max_lifetime: 10m
 map:
-  - subject: "spiffe://${TRUST_DOMAIN:-permguard.demo}/workload/{name}"
-    permguard: "${PARTITION}/authority-plane/tenants/application/workload/{name}"
+  - subject: "spiffe://${TRUST_DOMAIN:-permguard.demo}/global/local-region/platform/identity-pool/default/workload/{name}"
+    permguard: "${POOL}/workload/{name}"
 EOF
 
-if admin authority identity-sources get keycloak --tenant administration >/dev/null 2>&1; then
-    admin authority identity-sources update --file "${OIDC_FILE}" --tenant administration >/dev/null
+if admin authority identity-sources get keycloak >/dev/null 2>&1; then
+    admin authority identity-sources update --file "${OIDC_FILE}" >/dev/null
     log "updated OIDC Identity Source 'keycloak' (issuer=${KC_ISSUER})"
 else
-    admin authority identity-sources create --file "${OIDC_FILE}" --tenant administration
+    admin authority identity-sources create --file "${OIDC_FILE}" --type application
     log "created OIDC Identity Source 'keycloak' (issuer=${KC_ISSUER})"
 fi
 
-# 3. Create `demo-api` workload identity in tenant `application` + attach Data Plane evaluator permission
-if ! admin authority identities get demo-api --tenant application >/dev/null 2>&1; then
-    admin authority identities create demo-api --tenant application \
-        --source administration/keycloak \
+# 3. Create `demo-api`, a workload of type `application` in the pool `default` + attach Data Plane evaluator permission
+if ! admin authority identities get demo-api >/dev/null 2>&1; then
+    admin authority identities create demo-api --type application \
+        --source keycloak \
         --subject "${WORKLOAD_SPIFFE_ID}" \
         --description "Demo API attested by SPIRE and federated via Keycloak OIDC" >/dev/null
     log "created identity demo-api -> ${WORKLOAD_SPIFFE_ID}"
@@ -106,9 +117,9 @@ else
     log "identity demo-api already exists"
 fi
 
-admin authority identities permissions attach demo-api --tenant application \
+admin authority identities permissions attach demo-api \
     --resource "${PARTITION}/data-plane/" \
-    --permission "evaluator@plane/data/tenant/application/profile/native/*" >/dev/null 2>&1 || true
+    --permission "evaluator@plane/data/tenant/platform/profile/native/*" >/dev/null 2>&1 || true
 log "attached Data Plane evaluator permission to demo-api"
 
 # 4. Create zone `commerce`, ledger `orders`, and push the Cedar policy
@@ -129,7 +140,7 @@ ws() { admin -w "${WORK}" "$@"; }
 ws init orders --language cedar >/dev/null
 rm -f "${WORK}/manifest.yml" "${WORK}/manifest.json"
 ws remote add origin "${CONTROL_PLANE}" --url https://localhost:6443 --identity "${IDENTITY}" >/dev/null
-ws checkout origin/tenants/application/profile/native/zones/commerce/ledgers/orders >/dev/null
+ws checkout origin/tenants/platform/profile/native/zones/commerce/ledgers/orders >/dev/null
 rm -rf "${WORK}/cedar"
 cp -R /etc/permguard-policy/. "${WORK}/"
 ws validate >/dev/null

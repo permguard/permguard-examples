@@ -3,7 +3,7 @@
 
 @alias("demo-api-orders-read")
 permit (
-    principal == Workload::"spiffe://permguard.demo/workload/demo-api",
+    principal == Workload::"spiffe://permguard.demo/global/local-region/platform/identity-pool/default/workload/demo-api",
     action == Action::"read",
     resource
 ) when {
@@ -12,7 +12,7 @@ permit (
 
 @alias("demo-api-orders-write")
 permit (
-    principal == Workload::"spiffe://permguard.demo/workload/demo-api",
+    principal == Workload::"spiffe://permguard.demo/global/local-region/platform/identity-pool/default/workload/demo-api",
     action == Action::"write",
     resource
 ) when {

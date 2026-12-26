@@ -7,7 +7,7 @@
 #   2. creates the `spire-demo` Identity Provider (providerId: `spiffe`) pointing at SPIRE's bundle;
 #   3. creates realm roles (`permguard:evaluator`, `orders:read`, `orders:write`);
 #   4. creates the `demo-api` client authenticated via `federated-jwt` mapped to
-#      `spiffe://permguard.demo/workload/demo-api` with Service Account enabled and roles assigned.
+#      `spiffe://permguard.demo/global/local-region/platform/identity-pool/default/workload/demo-api` with Service Account enabled and roles assigned.
 
 set -euo pipefail
 
@@ -19,7 +19,7 @@ TRUST_DOMAIN="${TRUST_DOMAIN:-permguard.demo}"
 BUNDLE_URL="${SPIFFE_BUNDLE_URL:-http://spire-bundle:8085/bundle.json}"
 IDP_ALIAS="spire-demo"
 CLIENT_ID="demo-api"
-WORKLOAD_SPIFFE_ID="spiffe://${TRUST_DOMAIN}/workload/demo-api"
+WORKLOAD_SPIFFE_ID="spiffe://${TRUST_DOMAIN}/global/local-region/platform/identity-pool/default/workload/demo-api"
 
 log() { printf '%s keycloak-setup: %s\n' "$(date -u +%H:%M:%S)" "$*" >&2; }
 

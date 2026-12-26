@@ -44,7 +44,7 @@ runtime:
 
 platform:
   url: "https://localhost:11443"
-  identifier: "permguard://cluster.local/global/default/platform-plane"
+  identifier: "permguard://cluster.local/global/local-region/platform/platform-plane"
   anchor: tls/ca.pem
 
 platformPlane:
@@ -53,20 +53,21 @@ platformPlane:
       addr: 0.0.0.0:11443
       public_url: "https://localhost:11443"
   authority:
-    identifier: "permguard://cluster.local/global/default/authority-plane"
+    identifier: "permguard://cluster.local/global/local-region/platform/authority-plane"
     url: "https://localhost:8443"
   audit:
-    identifier: "permguard://cluster.local/global/default/audit-plane"
+    identifier: "permguard://cluster.local/global/local-region/platform/audit-plane/default"
     peer: "https://audit-plane.localhost:5445"
     url: "https://audit-plane.localhost:9443"
     history: []
   inventory:
-    identifier: "permguard://cluster.local/global/default/inventory-plane"
+    identifier: "permguard://cluster.local/global/local-region/platform/inventory-plane/default"
     peer: "https://inventory-plane.localhost:5445"
     url: "https://inventory-plane.localhost:10443"
     history: []
 
 auditPlane:
+  name: default
   public:
     http:
       enabled: true
@@ -83,6 +84,7 @@ auditPlane:
         key: tls/audit-plane.key
 
 inventoryPlane:
+  name: default
   public:
     http:
       enabled: true
@@ -120,6 +122,7 @@ authorityPlane:
         key: tls/authority-plane.key
 
 controlPlane:
+  name: default
   public:
     http:
       enabled: true
@@ -143,6 +146,7 @@ controlPlane:
     enabled: "true"
 
 dataPlane:
+  name: default
   public:
     http:
       enabled: true
