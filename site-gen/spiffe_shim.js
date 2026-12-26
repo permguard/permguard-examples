@@ -82,7 +82,7 @@
         duration_ms: 2,
         policies: res.bff ? ["shop-use"] : [],
         permguard_request: {
-          tenant: "application",
+          tenant: "platform",
           zone: "shop",
           ledger: "shop-bff",
           subject: { id: claims.sub, properties: { roles } },
@@ -104,13 +104,13 @@
         duration_ms: 3,
         policies: res.policy,
         permguard_request: {
-          tenant: "application",
+          tenant: "platform",
           zone: "shop",
           ledger: "orders-api",
           subject: { id: claims.sub, properties: { roles } },
           action: { name: `${method} ${path}` },
           resource: { type: "orders-api", id: path },
-          context: { workload: "spiffe://shop.example/service/shop-bff" },
+          context: { workload: "spiffe://acme-shop.com/global/local-region/platform/identity-pool/default/workload/shop-bff" },
         },
         permguard_response: { decision: res.api, decision_id: apiId },
       };

@@ -53,9 +53,9 @@ def build_spiffe() -> None:
     spiffe_snap = {
         "captured_at": datetime.now(timezone.utc).isoformat(),
         "identity": {
-            "spiffe_id": "spiffe://shop.example/service/shop-bff",
-            "api_spiffe_id": "spiffe://shop.example/service/orders-api",
-            "trust_domain": "shop.example",
+            "spiffe_id": "spiffe://acme-shop.com/global/local-region/platform/identity-pool/default/workload/shop-bff",
+            "api_spiffe_id": "spiffe://acme-shop.com/global/local-region/platform/identity-pool/default/workload/orders-api",
+            "trust_domain": "acme-shop.com",
             "permguard_transport": "mtls",
         },
         "policies": policies,
