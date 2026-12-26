@@ -6,8 +6,13 @@
 version: "3"
 
 tasks:
+  local:up:
+    desc: Start SPIRE, Keycloak (with SPIFFE client auth enabled), Permguard, demo-api, and the jwt.io-style Web UI
+    cmds:
+      - task: up
+
   up:
-    desc: Start SPIRE, Keycloak (with SPIFFE client auth enabled), demo-api, and the jwt.io-style Web UI
+    internal: true
     cmds:
       - docker compose up -d --build --wait --remove-orphans
       - docker compose ps -a --format 'table {{"{{"}}.Service{{"}}"}}\t{{"{{"}}.State{{"}}"}}\t{{"{{"}}.Status{{"}}"}}'
@@ -15,8 +20,13 @@ tasks:
       - 'echo "Web UI:         http://127.0.0.1:${APP_PORT:-18100}"'
       - 'echo "Keycloak Admin: http://127.0.0.1:${KEYCLOAK_PORT:-18080}  (admin / admin)"'
 
-  down:
+  local:down:
     desc: Stop and remove every container, volume, and locally built image of the example
+    cmds:
+      - task: down
+
+  down:
+    internal: true
     cmds:
       - docker compose down --volumes --remove-orphans
       - docker image rm --force permguard-keycloak-spiffe/bootstrap:local permguard-keycloak-spiffe/services:local

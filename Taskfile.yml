@@ -31,27 +31,52 @@ tasks:
     cmds:
       - python3 site-gen/capture_keycloak_spiffe.py
 
-  up-permguard-keycloak-spiffe:
+  local:up:permguard-keycloak-spiffe:
     desc: Start the SPIFFE + Keycloak + Permguard DPoP example
     cmds:
-      - task: permguard-keycloak-spiffe:up
+      - task: permguard-keycloak-spiffe:local:up
 
-  down-permguard-keycloak-spiffe:
+  up-permguard-keycloak-spiffe:
+    internal: true
+    cmds:
+      - task: permguard-keycloak-spiffe:local:up
+
+  local:down:permguard-keycloak-spiffe:
     desc: Remove everything the SPIFFE + Keycloak + Permguard example created
     cmds:
-      - task: permguard-keycloak-spiffe:down
+      - task: permguard-keycloak-spiffe:local:down
 
-  up-permguard-spiffe:
+  down-permguard-keycloak-spiffe:
+    internal: true
+    cmds:
+      - task: permguard-keycloak-spiffe:local:down
+
+  local:up:permguard-spiffe:
     desc: Start the Permguard and SPIFFE example, with a SPIRE and a Permguard of its own
     cmds:
-      - task: permguard-spiffe:up:all
+      - task: permguard-spiffe:local:up
 
-  up-permguard-spiffe-admin:
+  up-permguard-spiffe:
+    internal: true
+    cmds:
+      - task: permguard-spiffe:local:up
+
+  local:up:permguard-spiffe-admin:
     desc: Start the Permguard and SPIFFE example on Permguard Admin's lab, a cluster with SPIFFE
     cmds:
-      - task: permguard-spiffe:up:admin
+      - task: permguard-spiffe:local:up:admin
 
-  down-permguard-spiffe:
+  up-permguard-spiffe-admin:
+    internal: true
+    cmds:
+      - task: permguard-spiffe:local:up:admin
+
+  local:down:permguard-spiffe:
     desc: Remove everything the Permguard and SPIFFE example created
     cmds:
-      - task: permguard-spiffe:down
+      - task: permguard-spiffe:local:down
+
+  down-permguard-spiffe:
+    internal: true
+    cmds:
+      - task: permguard-spiffe:local:down

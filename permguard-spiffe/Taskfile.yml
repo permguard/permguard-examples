@@ -9,8 +9,18 @@
 version: "3"
 
 tasks:
+  local:up:
+    desc: Start SPIRE, Permguard, the shop BFF, the orders API and the decision pipeline, and wait until they are ready
+    cmds:
+      - task: up:all
+
+  local:up:admin:
+    desc: Start the shop BFF, the orders API and the decision pipeline on Permguard Admin's lab, a cluster with SPIFFE
+    cmds:
+      - task: up:admin
+
   up:all:
-    desc: Start SPIRE, Permguard, the shop BFF, the orders API anneld the decision pipeline, and wait until they are ready
+    internal: true
     cmds:
       - docker compose up -d --build --wait --remove-orphans
       - docker compose ps -a --format 'table {{"{{"}}.Service{{"}}"}}\t{{"{{"}}.State{{"}}"}}\t{{"{{"}}.Status{{"}}"}}'
@@ -18,12 +28,17 @@ tasks:
       - echo "Open http://127.0.0.1:${APP_PORT:-18000}"
 
   up:admin:
-    desc: Start the shop BFF, the orders API and the decision pipeline on Permguard Admin's lab, a cluster with SPIFFE
+    internal: true
     cmds:
       - ./scripts/up-admin.sh
 
-  down:
+  local:down:
     desc: Remove every container, volume and locally built image of the example, in either mode; never the lab
+    cmds:
+      - task: down
+
+  down:
+    internal: true
     cmds:
       - docker compose down --volumes --remove-orphans
       - docker volume rm --force permguard-spiffe-lab-trust
