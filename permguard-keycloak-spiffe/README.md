@@ -44,7 +44,7 @@ Click **Send Request** to execute the full 4-stage pipeline and inspect or diff 
 
 ### Testing with a local Permguard build
 
-By default, `docker-compose.yml` uses `ghcr.io/permguard/permguard/all-in-one:0.6.0` and `ghcr.io/permguard/permguard/cli:0.6.0`, the first release whose identifiers are Permguard IDs (`permguard://cluster.local/global/local-region/platform/…`).
+By default, `docker-compose.yml` uses `ghcr.io/permguard/permguard/all-in-one:0.4.1` and `ghcr.io/permguard/permguard/cli:0.4.1`, the first release whose identifiers are Permguard IDs (`permguard://cluster.local/global/local-region/platform/…`).
 To test against locally built images:
 
 ```bash

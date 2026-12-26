@@ -115,7 +115,7 @@ The one-shots are safe to run again, so `task up:all` can be repeated on a runni
 ## What runs: `task up:admin`
 
 This mode starts no SPIRE Server and no Permguard: it runs on the cluster with SPIFFE of [Permguard Admin](https://github.com/permguard/permguard-admin-releases/releases)'s lab.
-It needs the releases of Permguard Admin and of the Python SDK that name every Plane and workload by its Permguard ID, as Permguard 0.6.0 does.
+It needs the releases of Permguard Admin and of the Python SDK that name every Plane and workload by its Permguard ID, as Permguard 0.4.1 does.
 Start Permguard Admin, open a workspace, choose Deploy Permguard ▾ › Cluster with SPIFFE, and wait until the cluster runs.
 While it runs, Permguard Admin writes the lab's `spiffe.json` under `~/.permguard/admin/labs/<lab>/`: `task up:admin` reads the newest, or the one `PERMGUARD_ADMIN_LAB=<lab>` names, and stops before starting anything when it finds none.
 
@@ -204,7 +204,7 @@ How each mode reaches Permguard:
 
 | What                    | `task up:all`                                                                                     | `task up:admin`                                                   |
 | ----------------------- | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| Permguard               | The all-in-one, 0.6.0                                                                             | The lab's cluster, the release Permguard Admin deploys            |
+| Permguard               | The all-in-one, 0.4.1                                                                             | The lab's cluster, the release Permguard Admin deploys            |
 | Transport               | The Data Plane in plain HTTP; the Control Plane over TLS, proved under the volume's CA            | TLS, trusting the lab's CA                                        |
 | Who may ask             | Anyone: public grants                                                                             | Each service, with a token the Authority Plane gives for its SVID |
 | Publishing the policies | A remote to the Control Plane `default`, pinned to the Host identity `permguard-init` provisioned | The lab's Control Plane, as the lab's operator                    |
@@ -247,7 +247,7 @@ On the lab only the UI's port is the example's: the Planes are the lab's.
 | `17443` | Permguard Data Plane       | `PERMGUARD_DATA_PORT`      |
 | `18443` | Permguard Authority Plane  | `PERMGUARD_AUTHORITY_PORT` |
 
-`SPIRE_VERSION` (default `1.16.0`) and `PERMGUARD_VERSION` (default `0.6.0`) choose the releases, and `PERMGUARD_IMAGE` and `PERMGUARD_CLI_IMAGE` name other images of Permguard's all-in-one and command line, a local build for instance; on the lab, `LAB_PERMGUARD_VERSION` (default `0.6.0`) chooses the CLI `permguard-setup` runs, which must be the lab's release.
+`SPIRE_VERSION` (default `1.16.0`) and `PERMGUARD_VERSION` (default `0.4.1`) choose the releases, and `PERMGUARD_IMAGE` and `PERMGUARD_CLI_IMAGE` name other images of Permguard's all-in-one and command line, a local build for instance; on the lab, `LAB_PERMGUARD_VERSION` (default `0.4.1`) chooses the CLI `permguard-setup` runs, which must be the lab's release.
 
 With `task up:all`, read the decision logs from the host with the `permguard` CLI, the Control Plane `default` proved under the CA of Permguard's volume:
 

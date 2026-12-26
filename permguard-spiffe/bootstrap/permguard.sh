@@ -17,7 +17,7 @@
 #      maps its SVID to, given `evaluator` on the zone at the Data Plane it asks, and nothing else.
 #
 # The two ways the example runs, by `PERMGUARD_MODE`:
-#   all     its own all-in-one, Permguard 0.6.0: its Control Plane proved under the volume's CA, its
+#   all     its own all-in-one, Permguard 0.4.1: its Control Plane proved under the volume's CA, its
 #           Data Plane in clear, the development grants, no credential; the Host identity
 #           `permguard-init` provisioned
 #   admin   the cluster of Permguard Admin's lab: every Plane proved under the lab's CA, the

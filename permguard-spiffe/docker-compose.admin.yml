@@ -77,8 +77,8 @@ services:
       args:
         SPIRE_VERSION: ${SPIRE_VERSION:-1.16.0}
         # The CLI of the release the lab runs.
-        PERMGUARD_VERSION: ${LAB_PERMGUARD_VERSION:-0.6.0}
-        PERMGUARD_CLI_IMAGE: ${LAB_PERMGUARD_CLI_IMAGE:-ghcr.io/permguard/permguard/cli:${LAB_PERMGUARD_VERSION:-0.6.0}}
+        PERMGUARD_VERSION: ${LAB_PERMGUARD_VERSION:-0.4.1}
+        PERMGUARD_CLI_IMAGE: ${LAB_PERMGUARD_CLI_IMAGE:-ghcr.io/permguard/permguard/cli:${LAB_PERMGUARD_VERSION:-0.4.1}}
     image: permguard-spiffe/bootstrap-admin:local
     user: "65532:65532"
     command: ["permguard.sh"]

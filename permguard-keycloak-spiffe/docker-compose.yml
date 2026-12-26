@@ -17,8 +17,8 @@ x-bootstrap-build: &bootstrap-build
   context: ./bootstrap
   args:
     SPIRE_VERSION: ${SPIRE_VERSION:-1.16.0}
-    PERMGUARD_VERSION: ${PERMGUARD_VERSION:-0.6.0}
-    PERMGUARD_CLI_IMAGE: ${PERMGUARD_CLI_IMAGE:-ghcr.io/permguard/permguard/cli:${PERMGUARD_VERSION:-0.6.0}}
+    PERMGUARD_VERSION: ${PERMGUARD_VERSION:-0.4.1}
+    PERMGUARD_CLI_IMAGE: ${PERMGUARD_CLI_IMAGE:-ghcr.io/permguard/permguard/cli:${PERMGUARD_VERSION:-0.4.1}}
 
 x-services: &services
   <<: *hardened
@@ -136,7 +136,7 @@ services:
 
   permguard:
     <<: *hardened
-    image: ${PERMGUARD_IMAGE:-ghcr.io/permguard/permguard/all-in-one:${PERMGUARD_VERSION:-0.6.0}}
+    image: ${PERMGUARD_IMAGE:-ghcr.io/permguard/permguard/all-in-one:${PERMGUARD_VERSION:-0.4.1}}
     environment:
       SSL_CERT_FILE: /etc/keycloak-tls/kc-ca.pem
     volumes:
