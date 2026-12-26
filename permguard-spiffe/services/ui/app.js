@@ -197,12 +197,12 @@ function roleLabel(role) {
   return t(role ? `role.${role}` : "role.none");
 }
 
-// A SPIFFE ID without its scheme and trust domain: `shop-bff`.
-// The whole SPIFFE ID, in two parts: when the box is narrow, the trust domain gives way and the
-// workload's path stays readable.
+// The whole SPIFFE ID, in two parts: when the box is narrow, the trust domain and the workload's
+// place in the identity pool, `…/global/local-region/platform/identity-pool/default/workload/`, give
+// way, and the workload's name, `shop-bff`, stays readable.
 function showSpiffeId(selector, spiffeId) {
   const id = String(spiffeId || "");
-  const match = /^(spiffe:\/\/[^/]+\/)(.*)$/.exec(id);
+  const match = /^(spiffe:\/\/.*\/)([^/]*)$/.exec(id);
   const element = $(selector);
   element.title = id;
   element.replaceChildren(

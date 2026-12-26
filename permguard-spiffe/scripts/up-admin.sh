@@ -9,8 +9,9 @@
 #      and says what to do;
 #   2. its SPIRE Server and its Control Plane, which must answer;
 #   3. a join token for the example's SPIRE agent, and the two workloads registered under it, each
-#      by the Unix user it runs as: `…/application/shop-bff` (10001), `…/application/orders-api`
-#      (10002). An entry made before is kept;
+#      by the Unix user it runs as, under the lab's `workload_prefix`:
+#      `…/identity-pool/default/workload/shop-bff` (10001),
+#      `…/identity-pool/default/workload/orders-api` (10002). An entry made before is kept;
 #   4. the agent's join token, the trust domain's bundle and the lab's CA, into the volume
 #      `permguard-spiffe-lab-trust`;
 #   5. docker-compose.admin.yml started, and waited for until every service is ready.
@@ -25,7 +26,8 @@ here="$(cd "$(dirname "$0")/.." && pwd)"
 cd "${here}"
 
 labs="${PERMGUARD_ADMIN_LABS:-${HOME}/.permguard/admin/labs}"
-agent_id="spiffe://permguard.lab/agent/permguard-spiffe"
+# The lab's trust domain, `cluster.local`, which `lab.sh env` checks spiffe.json names.
+agent_id="spiffe://cluster.local/agent/permguard-spiffe"
 compose=(docker compose -f docker-compose.admin.yml)
 
 say() { printf '%s\n' "$*" >&2; }
@@ -62,9 +64,6 @@ fi
 lab_dir="$(dirname "${spiffe}")"
 # The lab's passes: a folder that holds no key, which the decision pipeline mounts whole.
 passes="${lab_dir}/passes"
-for file in tls/client.pem tls/client.key; do
-    [ -f "${lab_dir}/${file}" ] || no_lab "the lab ${lab_dir##*/} holds no ${file}"
-done
 [ -f "${passes}/governance.json" ] ||
     fail "the lab ${lab_dir##*/} holds no passes/governance.json: update Permguard Admin"
 say "Permguard Admin's lab ${lab_dir##*/}: ${spiffe}"
@@ -81,6 +80,10 @@ while IFS='=' read -r name value; do
     esac
 done <<<"${values}"
 export LAB_DIR="${lab_dir}" LAB_PASSES="${passes}"
+# The operator's certificate and key, which spiffe.json names where Permguard Admin keeps them.
+for file in "${LAB_OPERATOR_CERT}" "${LAB_OPERATOR_KEY}"; do
+    [ -f "${file}" ] || no_lab "the lab ${lab_dir##*/} holds no ${file}"
+done
 
 # The Planes must be named, https://<name>.localhost:<port>, the same inside the lab's network and on
 # this computer: a lab made before Permguard Admin named them publishes 127.0.0.1, which in a
@@ -108,7 +111,7 @@ token="$(spire token generate -spiffeID "${agent_id}" -ttl 600 | sed -n 's/^Toke
 [ -n "${token}" ] || fail "the lab's SPIRE Server gave no join token"
 say "join token issued for ${agent_id}"
 for workload in shop-bff:10001 orders-api:10002; do
-    id="${LAB_APPLICATION_PREFIX}${workload%%:*}"
+    id="${LAB_WORKLOAD_PREFIX}${workload%%:*}"
     entries="$(spire entry show -spiffeID "${id}" -parentID "${agent_id}")" ||
         fail "the lab's SPIRE Server could not list the entries of ${id}"
     if grep -q '^Found 0 entries' <<<"${entries}"; then

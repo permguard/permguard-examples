@@ -12,14 +12,20 @@
 #   4. the names of its policies by id, and the policies as published, for the services: the Data
 #      Plane names a policy by its id.
 # In `task up:admin` also:
-#   5. each service's application, the identifier the lab maps its SVID to, given `evaluator` on the
-#      zone at the Data Plane it asks, and nothing else.
+#   5. each service's identity, a workload of type `application` in the identity pool `default`,
+#      `…/platform/identity-pool/default/workload/<service>`, which the lab's SPIFFE Identity Source
+#      maps its SVID to, given `evaluator` on the zone at the Data Plane it asks, and nothing else.
 #
 # The two ways the example runs, by `PERMGUARD_MODE`:
-#   all     its own all-in-one, Permguard 0.1.39: plain HTTP and the development grants, no
-#           credential; the Host identity `permguard-init` provisioned
-#   admin   the cluster of Permguard Admin's lab, Permguard 0.1.40: every Plane proved under the
-#           lab's CA, the operator's certificate, the Control Plane's Host identity from `spiffe.json`
+#   all     its own all-in-one, Permguard 0.6.0: its Control Plane proved under the volume's CA, its
+#           Data Plane in clear, the development grants, no credential; the Host identity
+#           `permguard-init` provisioned
+#   admin   the cluster of Permguard Admin's lab: every Plane proved under the lab's CA, the
+#           operator's certificate, the Control Plane's Host identity from `spiffe.json`
+#
+# Every identifier is a Permguard ID of the tenant `platform`: the Control Plane `default` of
+# `permguard://cluster.local/global/local-region/platform`, the zone's ledgers under
+# `tenants/platform`, the selectors under `plane/<plane>/tenant/platform`.
 #
 # Safe to run again: an existing zone or ledger is kept, a right set again is the same right, and
 # applying unchanged policies changes nothing.
@@ -28,9 +34,11 @@ set -euo pipefail
 
 mode="${PERMGUARD_MODE:-all}"
 zone="${PERMGUARD_ZONE:-shop}"
-control="${PERMGUARD_CONTROL_URL:-http://permguard:6443}"
-# The SPIFFE IDs the policies name: the example's own trust domain, or the lab's application prefix.
-spiffe_prefix="${SPIFFE_PREFIX:-spiffe://acme-shop.com/}"
+control="${PERMGUARD_CONTROL_URL:-https://localhost:6443}"
+# The SPIFFE IDs the policies name: the example's own trust domain, or the lab's workload prefix.
+# Either way a workload's SPIFFE ID is its Permguard ID's path under the trust domain.
+example_prefix="spiffe://acme-shop.com/global/local-region/platform/identity-pool/default/workload/"
+spiffe_prefix="${SPIFFE_PREFIX:-${example_prefix}}"
 # Each ledger, and the service that asks it.
 ledgers=(shop-bff orders-api)
 declare -A messages=([shop-bff]="shop BFF policy" [orders-api]="orders API route policies")
@@ -48,11 +56,27 @@ fail() {
 # remote ledger a workspace checks out.
 case "${mode}" in
 all)
-    # In clear, under the development grants: no credential.
-    pgw() { permguard -o json "$@"; }
-    pg() { pgw --control-endpoint "${control}" "$@"; }
-    remote() { pgw -w "$1" remote add origin "${control}" --identity "$(cat "${shared}/identity")"; }
-    ref() { printf 'origin/%s/%s' "${zone}" "$1"; }
+    # Under the development grants, no credential: every Plane proved under the volume's CA, the
+    # server's network shared, so each is reached by the name its development certificate holds.
+    ca=/var/lib/permguard/tls/ca.pem
+    deadline=$((SECONDS + 180))
+    until [ -s "${ca}" ]; do
+        [ "${SECONDS}" -lt "${deadline}" ] || fail "Permguard never wrote its CA, ${ca}"
+        sleep 1
+    done
+    cp "${ca}" "${shared}/ca.pem.tmp"
+    chmod 0644 "${shared}/ca.pem.tmp"
+    mv "${shared}/ca.pem.tmp" "${shared}/ca.pem"
+    base="permguard://cluster.local/global/local-region/platform"
+    control_plane="${base}/control-plane/default"
+    pgw() {
+        permguard -o json --tls-ca-file "${ca}" --platform-anchor "${ca}" \
+            --platform "${base}/platform-plane" --platform-endpoint https://localhost:11443 "$@"
+    }
+    pg() { pgw --control-plane "${control_plane}" --control-endpoint "${control}" "$@"; }
+    remote() {
+        pgw -w "$1" remote add origin "${control_plane}" --url "${control}" --identity "$(cat "${shared}/identity")"
+    }
     ;;
 admin)
     # As the lab's operator, every Plane proved under the lab's CA before anything is sent, the
@@ -61,17 +85,17 @@ admin)
     pgw() {
         permguard -o json --tls-ca-file "${PERMGUARD_CA_FILE:?}" --platform-anchor "${PERMGUARD_CA_FILE}" \
             --platform "${PERMGUARD_PLATFORM:?}" --platform-endpoint "${PERMGUARD_PLATFORM_URL:?}" \
-            --tls-cert-file "${PERMGUARD_OPERATOR_CERT:?}" --tls-key-file "${PERMGUARD_OPERATOR_KEY:?}" "$@"
+            --credential-cert "${PERMGUARD_OPERATOR_CERT:?}" --credential-key "${PERMGUARD_OPERATOR_KEY:?}" "$@"
     }
     pg() { pgw --control-plane "${control_plane}" --control-endpoint "${control}" "$@"; }
     remote() {
         pgw -w "$1" remote add origin "${control_plane}" --url "${control}" \
             --identity "${PERMGUARD_CONTROL_IDENTITY:?the Control Plane Host identity, from spiffe.json}"
     }
-    ref() { printf 'origin/tenants/application/profile/native/zones/%s/ledgers/%s' "${zone}" "$1"; }
     ;;
 *) fail "PERMGUARD_MODE is all or admin, not ${mode}" ;;
 esac
+ref() { printf 'origin/tenants/platform/profile/native/zones/%s/ledgers/%s' "${zone}" "$1"; }
 
 scratch="$(mktemp -d)"
 trap 'rm -rf "${scratch}"' EXIT
@@ -79,7 +103,7 @@ trap 'rm -rf "${scratch}"' EXIT
 # The policies as they are published: the example's SPIFFE IDs rewritten under the mode's prefix.
 published="${scratch}/published"
 cp -R /opt/policies/. "${published}"
-find "${published}" -type f -exec sed -i "s#spiffe://acme-shop.com/#${spiffe_prefix}#g" {} +
+find "${published}" -type f -exec sed -i "s#${example_prefix}#${spiffe_prefix}#g" {} +
 
 # 1. Offline, before anything is published: the same engines and decision algebra as the Data Plane.
 for ledger in "${ledgers[@]}"; do
@@ -155,13 +179,22 @@ chmod -R a+rX "${shared}/policies.tmp"
 rm -rf "${shared}/policies"
 mv "${shared}/policies.tmp" "${shared}/policies"
 
-# 5. In the lab, each service decides on the zone with its own SVID's token, and on nothing else.
+# 5. In the lab, each service decides on the zone with its own SVID's token, and on nothing else:
+# an exact identity of its own, a workload of type `application` the lab's SPIFFE Identity Source
+# proves by its SVID, given `evaluator` on the zone toward the Data Plane it asks.
 if [ "${mode}" = admin ]; then
-    for application in shop-bff orders-api; do
-        identifier="${PERMGUARD_APPLICATION_PREFIX:?}${application}"
-        pgw authority rights set "${identifier}" --resource "${PERMGUARD_DATA_PLANE:?}" \
-            --scope "evaluator@plane/data/tenant/application/profile/native/zone/${zone_id}/*" >/dev/null ||
-            fail "the rights of ${identifier} toward ${PERMGUARD_DATA_PLANE} were not set"
+    for workload in shop-bff orders-api; do
+        identifier="${PERMGUARD_WORKLOAD_IDENTIFIERS:?}${workload}"
+        if ! pgw authority identities get "${workload}" >/dev/null 2>&1; then
+            pgw authority identities create "${workload}" --type application \
+                --source "${PERMGUARD_IDENTITY_SOURCE:?the SPIFFE Identity Source of the lab, from spiffe.json}" \
+                --subject "${spiffe_prefix}${workload}" \
+                --description "permguard-examples: the shop's ${workload}" >/dev/null ||
+                fail "the identity ${identifier} was not made"
+        fi
+        pgw authority identities permissions attach "${workload}" --resource "${PERMGUARD_DATA_PLANE:?}" \
+            --permission "evaluator@plane/data/tenant/platform/profile/native/zone/${zone_id}/*" >/dev/null ||
+            fail "${identifier} was not given evaluator toward ${PERMGUARD_DATA_PLANE}"
         log "${identifier}: evaluator on zone ${zone} at ${PERMGUARD_DATA_PLANE}"
     done
 fi

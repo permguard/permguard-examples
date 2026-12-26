@@ -4,7 +4,7 @@
 # The same shop as docker-compose.yml, on Permguard Admin's lab instead of a SPIRE and a Permguard of
 # its own: the lab's cluster with SPIFFE decides, and the lab's SPIRE Server names the workloads.
 #
-#   browser ──► shop-bff ══ mTLS, SVIDs of permguard.lab ══► orders-api
+#   browser ──► shop-bff ══ mTLS, SVIDs of cluster.local ══► orders-api
 #                  │ its SVID's token                           │ its SVID's token
 #                  └──────────► lab-a, the lab's Data Plane ◄───┘
 #                                        │ decision logs of both ledgers
@@ -13,8 +13,8 @@
 #   shop-spire-agent   the example's own agent, joined to the lab's SPIRE Server with a join token
 #   permguard-setup    one-shot, as the lab's operator: proves the policies, publishes them on the
 #                      lab's Control Plane, gives each service `evaluator` on the zone at lab-a
-#   orders-api         as in docker-compose.yml, its SVID `…/application/orders-api`
-#   shop-bff           as in docker-compose.yml, its SVID `…/application/shop-bff`
+#   orders-api         as in docker-compose.yml, its SVID `…/identity-pool/default/workload/orders-api`
+#   shop-bff           as in docker-compose.yml, its SVID `…/identity-pool/default/workload/shop-bff`
 #   decision-pipeline  as in docker-compose.yml, reading the lab's decision log
 #
 # Started by `task up:admin`, which runs scripts/up-admin.sh: it reads the lab from `spiffe.json`,
@@ -77,7 +77,8 @@ services:
       args:
         SPIRE_VERSION: ${SPIRE_VERSION:-1.16.0}
         # The CLI of the release the lab runs.
-        PERMGUARD_VERSION: ${LAB_PERMGUARD_VERSION:-0.1.40}
+        PERMGUARD_VERSION: ${LAB_PERMGUARD_VERSION:-0.6.0}
+        PERMGUARD_CLI_IMAGE: ${LAB_PERMGUARD_CLI_IMAGE:-ghcr.io/permguard/permguard/cli:${LAB_PERMGUARD_VERSION:-0.6.0}}
     image: permguard-spiffe/bootstrap-admin:local
     user: "65532:65532"
     command: ["permguard.sh"]
@@ -91,17 +92,20 @@ services:
       PERMGUARD_PLATFORM: ${LAB_PLATFORM:-}
       PERMGUARD_PLATFORM_URL: ${LAB_PLATFORM_URL:-}
       PERMGUARD_CA_FILE: /run/lab/permguard/ca.pem
-      PERMGUARD_APPLICATION_PREFIX: ${LAB_APPLICATION_IDENTIFIERS:-}
-      SPIFFE_PREFIX: ${LAB_APPLICATION_PREFIX:-}
+      # Where the lab's SPIFFE Identity Source maps a registered workload: its SVID's SPIFFE ID under
+      # `workload_prefix`, its Permguard ID under `workload_identifier_prefix`.
+      PERMGUARD_WORKLOAD_IDENTIFIERS: ${LAB_WORKLOAD_IDENTIFIERS:-}
+      PERMGUARD_IDENTITY_SOURCE: ${LAB_IDENTITY_SOURCE:-}
+      SPIFFE_PREFIX: ${LAB_WORKLOAD_PREFIX:-}
       # The lab's operator, by the certificate Permguard Admin acts with: read only, and only here.
-      PERMGUARD_OPERATOR_CERT: /run/operator/client.pem
-      PERMGUARD_OPERATOR_KEY: /run/operator/client.key
+      PERMGUARD_OPERATOR_CERT: /run/operator/operator.pem
+      PERMGUARD_OPERATOR_KEY: /run/operator/operator.key
     volumes:
       - permguard-shared:/run/permguard
       - ./permguard/policies:/opt/policies:ro
       - *lab-trust
-      - ${LAB_DIR:-/nonexistent}/tls/client.pem:/run/operator/client.pem:ro
-      - ${LAB_DIR:-/nonexistent}/tls/client.key:/run/operator/client.key:ro
+      - ${LAB_OPERATOR_CERT:-/nonexistent}:/run/operator/operator.pem:ro
+      - ${LAB_OPERATOR_KEY:-/nonexistent}:/run/operator/operator.key:ro
     networks: [lab]
 
   # -----------------------------------------------------------------------------------------------
@@ -114,7 +118,7 @@ services:
     environment:
       <<: *lab-data-plane
       PERMGUARD_LEDGER: orders-api
-      SHOP_BFF_SPIFFE_ID: ${LAB_APPLICATION_PREFIX:-}shop-bff
+      SHOP_BFF_SPIFFE_ID: ${LAB_WORKLOAD_PREFIX:-}shop-bff
     volumes:
       - *lab-trust
     networks: [default, lab]
@@ -128,7 +132,9 @@ services:
     environment:
       <<: *lab-data-plane
       PERMGUARD_LEDGER: shop-bff
-      ORDERS_API_SPIFFE_ID: ${LAB_APPLICATION_PREFIX:-}orders-api
+      ORDERS_API_SPIFFE_ID: ${LAB_WORKLOAD_PREFIX:-}orders-api
+      # The pipeline has a network of its own here: no Permguard of the example to share one with.
+      PIPELINE_URL: http://decision-pipeline:8080
     volumes:
       - *lab-trust
     networks: [default, lab]
@@ -139,6 +145,11 @@ services:
 
   decision-pipeline:
     extends: { file: docker-compose.yml, service: decision-pipeline }
+    # Its own network, joined to the lab's: the lab's Control Plane is reached by its name.
+    network_mode: !reset null
+    extra_hosts:
+      # Docker Desktop provides it; on Linux it has to be asked for.
+      - "host.docker.internal:host-gateway"
     environment:
       PERMGUARD_CONTROL_URL: ${LAB_CONTROL_URL:-}
       PERMGUARD_CA_FILE: /run/lab/permguard/ca.pem

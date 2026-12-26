@@ -1,10 +1,15 @@
 # Copyright (c) 2022 Nitro Agility S.r.l.
 # SPDX-License-Identifier: Apache-2.0
 #
-# Permguard all-in-one for this example: the `config.docker.yml` of the release, without the
-# Tempo exporter this example does not run, with the Host's admin listener on its own loopback, and
-# with the two decision fields the governance view reads recorded in clear. The development profile,
-# plain HTTP and public grants: a laptop's sandbox, never a template for a deployment.
+# Permguard all-in-one for this example: the `config.docker-tls.yml` of the release, with the Host's
+# listener in clear and its admin listener on its own loopback, the Data Plane in clear for the
+# example's services, and the two decision fields the governance view reads recorded in clear. The
+# development profile, every other Plane over TLS under the volume's own CA, and public grants: a
+# laptop's sandbox, never a template for a deployment.
+#
+# Every identifier is a Permguard ID under Community's defaults: the org `cluster.local`, the
+# partition `global`, the region `local-region` and the tenant `platform`, the Control, Data,
+# Audit and Inventory Planes named `default`, as every shipped configuration names them.
 
 development_mode: true
 autogenerate: true
@@ -25,10 +30,12 @@ experimental:
 host:
   addr: 0.0.0.0:5443
   # What anybody may do without a credential: a development convenience. A production deployment
-  # declares none, and callers present an access token of the Authority Plane.
+  # declares none, and callers present an access token of the Authority Plane. Beside the release's
+  # development grants, `zones.write`: `permguard-setup` creates the example's zone without a
+  # credential, as it did when creating a zone was `catalog.write`.
   authz:
     public:
-      - operations: [catalog.read, catalog.write, policy.push, evidence.read]
+      - operations: [zones.write, catalog.read, catalog.write, policy.push, evidence.read]
         selector: "plane/control/*"
       - operations: [decision.evaluate]
         selector: "plane/data/*"
@@ -45,32 +52,108 @@ admin:
 
 runtime:
   planes:
+    - platform
     - authority
+    - audit
     - control
     - data
+    - inventory
 
-authority:
-  url: "http://localhost:8443"
+platform:
+  url: "https://localhost:11443"
+  identifier: "permguard://cluster.local/global/local-region/platform/platform-plane"
+  anchor: tls/ca.pem
+
+platformPlane:
+  public:
+    http:
+      addr: 0.0.0.0:11443
+      public_url: "https://localhost:11443"
+  authority:
+    identifier: "permguard://cluster.local/global/local-region/platform/authority-plane"
+    url: "https://localhost:8443"
+  audit:
+    identifier: "permguard://cluster.local/global/local-region/platform/audit-plane/default"
+    peer: "https://audit-plane.localhost:5445"
+    url: "https://audit-plane.localhost:9443"
+    history: []
+  inventory:
+    identifier: "permguard://cluster.local/global/local-region/platform/inventory-plane/default"
+    peer: "https://inventory-plane.localhost:5445"
+    url: "https://inventory-plane.localhost:10443"
+    history: []
+
+auditPlane:
+  name: default
+  public:
+    http:
+      enabled: true
+      addr: 0.0.0.0:9443
+      public_url: "https://audit-plane.localhost:9443"
+      tls:
+        cert: tls/audit-plane.pem
+        key: tls/audit-plane.key
+    grpc:
+      enabled: true
+      addr: 0.0.0.0:9443
+      tls:
+        cert: tls/audit-plane.pem
+        key: tls/audit-plane.key
+
+inventoryPlane:
+  name: default
+  public:
+    http:
+      enabled: true
+      addr: 0.0.0.0:10443
+      public_url: "https://inventory-plane.localhost:10443"
+      tls:
+        cert: tls/inventory-plane.pem
+        key: tls/inventory-plane.key
+    grpc:
+      enabled: true
+      addr: 0.0.0.0:10443
+      tls:
+        cert: tls/inventory-plane.pem
+        key: tls/inventory-plane.key
 
 authorityPlane:
   public:
     http:
       enabled: true
       addr: 0.0.0.0:8443
-      advertised_url: http://permguard:8443
+      public_url: "https://localhost:8443"
+      tls:
+        cert: tls/authority-plane.pem
+        key: tls/authority-plane.key
     grpc:
       enabled: true
       addr: 0.0.0.0:8443
+      tls:
+        cert: tls/authority-plane.pem
+        key: tls/authority-plane.key
 
+# The Control Plane over TLS, as `https://localhost:6443`, the name its development certificate is
+# made for: `permguard-setup` and the decision pipeline share the server's network to reach it, and
+# prove it under the volume's CA. The Data Plane in clear, `http://permguard:7443`, which the two
+# services ask under the development grant.
 controlPlane:
+  name: default
   public:
     http:
       enabled: true
       addr: 0.0.0.0:6443
-      advertised_url: http://permguard:6443
+      public_url: "https://localhost:6443"
+      tls:
+        cert: tls/control-plane.pem
+        key: tls/control-plane.key
     grpc:
       enabled: true
       addr: 0.0.0.0:6443
+      public_url: "https://localhost:6443"
+      tls:
+        cert: tls/control-plane.pem
+        key: tls/control-plane.key
   storage:
     gc:
       enabled: "true"
@@ -78,18 +161,18 @@ controlPlane:
       grace: "1h"
   decisions:
     enabled: "true"
-    directory: "data/decisions/store"
-    retention: "30d"
 
 dataPlane:
+  name: default
   public:
     http:
       enabled: true
       addr: 0.0.0.0:7443
-      advertised_url: http://permguard:7443
+      public_url: "http://permguard:7443"
     grpc:
       enabled: true
       addr: 0.0.0.0:7443
+      public_url: "http://permguard:7443"
   # The Data Plane follows the Control Plane in the same process: every zone and ledger it holds.
   mirrors:
     enabled: "true"
@@ -104,7 +187,6 @@ dataPlane:
     log:
       enabled: "true"
       spool:
-        directory: "data/decisions/spool"
         bytes: "64M"
         age: "24h"
       mode: "required"
@@ -129,8 +211,8 @@ operations:
     retain: 1d
   secrets:
     provider: directory
-    coordinator_root_ref: zone-root
   audit:
+    retention: 7d
     pseudonym:
       enabled: true
       key_ref: audit-pseudonym

@@ -84,7 +84,8 @@ Below, in Monaco, two groups of views:
 It is a simple view, and a banner at its top says where to see more: Permguard Admin, which receives the pipeline's spans, and whether it is receiving them now.
 
 The shop, Acme Shop, is invented: its name, its icon and its trust domain `acme-shop.com` are the example's own.
-On Permguard Admin's lab the trust domain is the lab's, `permguard.lab`.
+On Permguard Admin's lab the trust domain is the lab's, `cluster.local`.
+In either, a workload's SPIFFE ID is its Permguard ID's path under the trust domain, `…/global/local-region/platform/identity-pool/default/workload/<name>`.
 Monaco, the editor of VS Code, is served from the image with its MIT licence: the page fetches nothing from the Internet.
 
 ## The token is an example
@@ -103,7 +104,7 @@ Nothing else in the example changes: the validated claims are converted to Permg
 | `spire-bootstrap`   | one-shot | Issues the agent's join token, registers the two workloads, exports the trust bundle |
 | `spire-agent`       | server   | Attests itself with the token, then serves the Workload API on a shared socket       |
 | `permguard-init`    | one-shot | Provisions the Host identity, writes the admin listener's certificate                |
-| `permguard`         | server   | The all-in-one: Authority, Control and Data Planes                                   |
+| `permguard`         | server   | The all-in-one: every Plane, the Data Plane in clear for the two services            |
 | `permguard-setup`   | one-shot | Proves both ledgers' policies offline, publishes them, names them for the services   |
 | `orders-api`        | server   | The REST API: mTLS with its SVID, every route asked of its ledger                    |
 | `shop-bff`          | server   | Serves the UI, asks its ledger, calls the API with its SVID                          |
@@ -114,6 +115,7 @@ The one-shots are safe to run again, so `task up:all` can be repeated on a runni
 ## What runs: `task up:admin`
 
 This mode starts no SPIRE Server and no Permguard: it runs on the cluster with SPIFFE of [Permguard Admin](https://github.com/permguard/permguard-admin-releases/releases)'s lab.
+It needs the releases of Permguard Admin and of the Python SDK that name every Plane and workload by its Permguard ID, as Permguard 0.6.0 does.
 Start Permguard Admin, open a workspace, choose Deploy Permguard ▾ › Cluster with SPIFFE, and wait until the cluster runs.
 While it runs, Permguard Admin writes the lab's `spiffe.json` under `~/.permguard/admin/labs/<lab>/`: `task up:admin` reads the newest, or the one `PERMGUARD_ADMIN_LAB=<lab>` names, and stops before starting anything when it finds none.
 
@@ -130,19 +132,19 @@ It puts the token, the trust domain's bundle and the lab's CA in the volume `per
 
 The example adds to the lab, and removes nothing of it:
 
-- the two registrations, under the agent `spiffe://permguard.lab/agent/permguard-spiffe`;
+- the two registrations, under the agent `spiffe://cluster.local/agent/permguard-spiffe`;
 - the zone (`shop`, or the one `PERMGUARD_ZONE` names), its two ledgers and their policies;
-- the right of each service to ask the lab's Data Plane about that zone, as `evaluator`.
+- an identity for each service, a workload of type `application` that the lab's SPIFFE Identity Source proves by its SVID, given `evaluator` on that zone toward the lab's Data Plane.
 
 `task down` removes what the example made on this computer, and leaves those in the lab.
 
 Three things of the lab's are used, each by one service only:
 
-| What                                   | Where Permguard Admin keeps it | Used by             | For                                          |
-| -------------------------------------- | ------------------------------ | ------------------- | -------------------------------------------- |
-| The operator's certificate and its key | `tls/client.pem`, `client.key` | `permguard-setup`   | Publishing the policies, granting the rights |
-| `lab-reader`'s token                   | `passes/governance.json`       | `decision-pipeline` | Reading the decision logs                    |
-| The lab's CA                           | `spiffe.json`                  | every service       | Trusting the lab's Planes                    |
+| What                                   | Where Permguard Admin keeps it     | Used by             | For                                          |
+| -------------------------------------- | ---------------------------------- | ------------------- | -------------------------------------------- |
+| The operator's certificate and its key | `tls/operator.pem`, `operator.key` | `permguard-setup`   | Publishing the policies, granting the rights |
+| `lab-reader`'s token                   | `passes/governance.json`           | `decision-pipeline` | Reading the decision logs                    |
+| The lab's CA                           | `spiffe.json`                      | every service       | Trusting the lab's Planes                    |
 
 They are mounted read only.
 Permguard Admin rewrites `lab-reader`'s token every 30 seconds, so the pipeline mounts the `passes` folder and reads the file again for every page.
@@ -151,10 +153,13 @@ Permguard Admin rewrites `lab-reader`'s token every 30 seconds, so the pipeline 
 
 Two workloads are registered, each selected by the Unix user its container runs as:
 
-| Workload     | `task up:all`                       | `task up:admin`                                       | Selector         |
-| ------------ | ----------------------------------- | ----------------------------------------------------- | ---------------- |
-| `shop-bff`   | `spiffe://acme-shop.com/shop-bff`   | `spiffe://permguard.lab/local/application/shop-bff`   | `unix:uid:10001` |
-| `orders-api` | `spiffe://acme-shop.com/orders-api` | `spiffe://permguard.lab/local/application/orders-api` | `unix:uid:10002` |
+| Workload     | `task up:all`                                  | `task up:admin`                                | Selector         |
+| ------------ | ---------------------------------------------- | ---------------------------------------------- | ---------------- |
+| `shop-bff`   | `spiffe://acme-shop.com/…/workload/shop-bff`   | `spiffe://cluster.local/…/workload/shop-bff`   | `unix:uid:10001` |
+| `orders-api` | `spiffe://acme-shop.com/…/workload/orders-api` | `spiffe://cluster.local/…/workload/orders-api` | `unix:uid:10002` |
+
+The path elided, `…`, is the same in both: `global/local-region/platform/identity-pool/default`, the workload's place in the identity pool `default` of the tenant `platform`.
+On the lab, its SPIFFE Identity Source maps each to its Permguard ID, `permguard://cluster.local/global/local-region/platform/identity-pool/default/workload/<name>`.
 
 The orders API serves mutual TLS only, so every caller presents an SVID of the trust domain, and the API reads the caller's SPIFFE ID from it.
 The BFF, in the same handshake, checks that the server is the orders API's SPIFFE ID before it sends the token.
@@ -190,19 +195,19 @@ The [`orders-api`](permguard/policies/orders-api) ledger has a rule per route:
 | `GET /api/reports/sales`       |          |         | ✓             |         |
 
 Only the BFF's SPIFFE ID may call the API, whatever the user's role.
-The policies are written with `spiffe://acme-shop.com/`; on the lab, `permguard-setup` publishes a copy with the lab's prefix, `spiffe://permguard.lab/local/application/`, and proves the copy.
+The policies are written with `spiffe://acme-shop.com/…/workload/`; on the lab, `permguard-setup` publishes a copy with the lab's prefix, `spiffe://cluster.local/…/workload/`, and proves the copy.
 
 Before publishing, `permguard-setup` proves both ledgers offline with `permguard test`: 72 cases for `shop-bff` and 75 for `orders-api`, covering every user, route and engine, plus a call from another workload.
 The first decision in each log is its readiness check: each service waits, before it serves, until the Data Plane answers it with a permit.
 
 How each mode reaches Permguard:
 
-| What                    | `task up:all`                                                     | `task up:admin`                                                   |
-| ----------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------- |
-| Permguard               | The all-in-one, 0.1.39                                            | The lab's cluster, the release Permguard Admin deploys            |
-| Transport               | Plain HTTP                                                        | TLS, trusting the lab's CA                                        |
-| Who may ask             | Anyone: public grants                                             | Each service, with a token the Authority Plane gives for its SVID |
-| Publishing the policies | A remote pinned to the Host identity `permguard-init` provisioned | The lab's Control Plane, as the lab's operator                    |
+| What                    | `task up:all`                                                                                     | `task up:admin`                                                   |
+| ----------------------- | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Permguard               | The all-in-one, 0.6.0                                                                             | The lab's cluster, the release Permguard Admin deploys            |
+| Transport               | The Data Plane in plain HTTP; the Control Plane over TLS, proved under the volume's CA            | TLS, trusting the lab's CA                                        |
+| Who may ask             | Anyone: public grants                                                                             | Each service, with a token the Authority Plane gives for its SVID |
+| Publishing the policies | A remote to the Control Plane `default`, pinned to the Host identity `permguard-init` provisioned | The lab's Control Plane, as the lab's operator                    |
 
 On the lab the SDK takes the service's SVID from the Workload API, finds the Authority Plane through the Platform Plane, and asks the Data Plane with the token it gets there.
 The service holds no secret of its own.
@@ -242,13 +247,17 @@ On the lab only the UI's port is the example's: the Planes are the lab's.
 | `17443` | Permguard Data Plane       | `PERMGUARD_DATA_PORT`      |
 | `18443` | Permguard Authority Plane  | `PERMGUARD_AUTHORITY_PORT` |
 
-`SPIRE_VERSION` (default `1.16.0`) and `PERMGUARD_VERSION` (default `0.1.39`) choose the releases; on the lab, `LAB_PERMGUARD_VERSION` (default `0.1.40`) chooses the CLI `permguard-setup` runs, which must be the lab's release.
+`SPIRE_VERSION` (default `1.16.0`) and `PERMGUARD_VERSION` (default `0.6.0`) choose the releases, and `PERMGUARD_IMAGE` and `PERMGUARD_CLI_IMAGE` name other images of Permguard's all-in-one and command line, a local build for instance; on the lab, `LAB_PERMGUARD_VERSION` (default `0.6.0`) chooses the CLI `permguard-setup` runs, which must be the lab's release.
 
-With `task up:all`, read the decision logs from the host with the `permguard` CLI:
+With `task up:all`, read the decision logs from the host with the `permguard` CLI, the Control Plane `default` proved under the CA of Permguard's volume:
 
 ```sh
-permguard --control-endpoint http://127.0.0.1:16443 decisions list --zone shop --ledger shop-bff
-permguard --control-endpoint http://127.0.0.1:16443 decisions list --zone shop --ledger orders-api
+docker compose cp permguard:/var/lib/permguard/tls/ca.pem ./permguard-ca.pem
+CP=permguard://cluster.local/global/local-region/platform/control-plane/default
+permguard --tls-ca-file permguard-ca.pem --control-plane "$CP" --control-endpoint https://localhost:16443 \
+  decisions list --zone shop --ledger shop-bff
+permguard --tls-ca-file permguard-ca.pem --control-plane "$CP" --control-endpoint https://localhost:16443 \
+  decisions list --zone shop --ledger orders-api
 ```
 
 With `task up:admin`, Permguard Admin shows them, in the lab's zone.

@@ -42,7 +42,7 @@ log = logging.getLogger("shop-bff")
 PORT = int(os.environ.get("PORT", "8000"))
 API_HOST = os.environ.get("ORDERS_API_HOST", "orders-api")
 API_PORT = int(os.environ.get("ORDERS_API_PORT", "8443"))
-API_SPIFFE_ID = os.environ.get("ORDERS_API_SPIFFE_ID", "spiffe://acme-shop.com/orders-api")
+API_SPIFFE_ID = os.environ.get("ORDERS_API_SPIFFE_ID", "spiffe://acme-shop.com/global/local-region/platform/identity-pool/default/workload/orders-api")
 PIPELINE_URL = os.environ.get("PIPELINE_URL", "http://decision-pipeline:8080")
 LEDGER = os.environ.get("PERMGUARD_LEDGER", "shop-bff")
 # The policies `permguard-setup` published, mounted read-only, for the UI to show beside a decision.

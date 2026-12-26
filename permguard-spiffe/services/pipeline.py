@@ -67,8 +67,8 @@ REPEATED_WINDOW_SECONDS = 60
 
 # `task up:admin` reads the decision log of Permguard Admin's lab, over TLS under the lab's CA, with
 # the token of `lab-reader`, which reads and decides nothing: Admin rewrites it every 30 seconds in
-# `governance.json`, read again for every page. `task up:all` reads its own all-in-one in clear,
-# under its development grants.
+# `governance.json`, read again for every page. `task up:all` reads its own all-in-one's Control
+# Plane over TLS, proved under the volume's CA, with no token, under its development grants.
 CA_FILE = os.environ.get("PERMGUARD_CA_FILE") or None
 TOKEN_PASS = os.environ.get("PERMGUARD_TOKEN_PASS") or None
 TLS = ssl.create_default_context(cafile=CA_FILE) if CA_FILE else None

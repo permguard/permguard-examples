@@ -11,7 +11,8 @@ Both services ask the same Data Plane, each in its own ledger of the zone `shop`
 
 They ask with the Permguard Python SDK, in one of two ways the example runs in:
 
-    task up:all     the example's own all-in-one, plain HTTP, its development grants: no credential
+    task up:all     the example's own all-in-one, its Data Plane in clear, its development grants: no
+                    credential
     task up:admin   the cluster of Permguard Admin's lab: the Data Plane's identifier names the
                     destination, and the service's own SVID, from the Workload API, gets the token
                     the SDK proves on every call

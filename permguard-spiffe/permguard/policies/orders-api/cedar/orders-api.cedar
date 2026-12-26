@@ -57,4 +57,4 @@ when { principal has roles && principal.roles.contains("admin") };
 // Whatever the role: only the shop BFF may call the API. A deny wins over every permit.
 @alias("only-the-bff-calls-cedar")
 forbid (principal, action, resource)
-unless { context has caller && context.caller == "spiffe://acme-shop.com/shop-bff" };
+unless { context has caller && context.caller == "spiffe://acme-shop.com/global/local-region/platform/identity-pool/default/workload/shop-bff" };

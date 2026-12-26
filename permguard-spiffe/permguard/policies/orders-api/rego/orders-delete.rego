@@ -15,7 +15,7 @@ default allow := false
 
 # Only admins delete an order. Only the shop BFF may call the API.
 allow if {
-	input.context.caller == "spiffe://acme-shop.com/shop-bff"
+	input.context.caller == "spiffe://acme-shop.com/global/local-region/platform/identity-pool/default/workload/shop-bff"
 	input.action.name == "DELETE"
 	input.resource.type == "Route"
 	input.resource.id == "/api/orders/{id}"

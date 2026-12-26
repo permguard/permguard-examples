@@ -18,7 +18,7 @@ set -euo pipefail
 workspace="${1:?the workspace to write the cases into}"
 ledger="${2:?the ledger: shop-bff or orders-api}"
 # The SPIFFE IDs the published policies name: the example's trust domain, or the lab's prefix.
-prefix="${SPIFFE_PREFIX:-spiffe://acme-shop.com/}"
+prefix="${SPIFFE_PREFIX:-spiffe://acme-shop.com/global/local-region/platform/identity-pool/default/workload/}"
 bff="${prefix}shop-bff"
 case "${ledger}" in
 shop-bff) caller=browser ;;

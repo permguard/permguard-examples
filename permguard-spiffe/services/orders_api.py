@@ -35,7 +35,7 @@ log = logging.getLogger("orders-api")
 PORT = int(os.environ.get("PORT", "8443"))
 LEDGER = os.environ.get("PERMGUARD_LEDGER", "orders-api")
 # The one workload the API's policies admit, which its readiness question names as the caller.
-BFF_SPIFFE_ID = os.environ.get("SHOP_BFF_SPIFFE_ID", "spiffe://acme-shop.com/shop-bff")
+BFF_SPIFFE_ID = os.environ.get("SHOP_BFF_SPIFFE_ID", "spiffe://acme-shop.com/global/local-region/platform/identity-pool/default/workload/shop-bff")
 # Written once Permguard serves the ledger: the container's health check.
 READY = Path("/tmp/ready")
 

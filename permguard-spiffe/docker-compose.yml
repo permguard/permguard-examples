@@ -16,7 +16,7 @@
 #   spire-bootstrap    one-shot: the agent's join token, the workloads' entries, the trust bundle
 #   spire-agent        attests itself, then serves the Workload API on a shared socket
 #   permguard-init     one-shot: the Host identity and the admin listener's certificate
-#   permguard          the all-in-one: Authority, Control and Data Planes
+#   permguard          the all-in-one: every Plane, the Data Plane in clear to the services
 #   permguard-setup    one-shot: proves the policies, publishes them, names them for the services
 #   orders-api         the REST API: mTLS with its SVID, every route asked of Permguard
 #   shop-bff           the backend for frontend: serves the UI, calls the API with its SVID
@@ -36,7 +36,8 @@ x-bootstrap-build: &bootstrap-build
   context: ./bootstrap
   args:
     SPIRE_VERSION: ${SPIRE_VERSION:-1.16.0}
-    PERMGUARD_VERSION: ${PERMGUARD_VERSION:-0.1.39}
+    PERMGUARD_VERSION: ${PERMGUARD_VERSION:-0.6.0}
+    PERMGUARD_CLI_IMAGE: ${PERMGUARD_CLI_IMAGE:-ghcr.io/permguard/permguard/cli:${PERMGUARD_VERSION:-0.6.0}}
 
 x-services: &services
   <<: *hardened
@@ -108,13 +109,17 @@ services:
 
   permguard:
     <<: *hardened
-    image: ghcr.io/permguard/permguard/all-in-one:${PERMGUARD_VERSION:-0.1.39}
+    image: ${PERMGUARD_IMAGE:-ghcr.io/permguard/permguard/all-in-one:${PERMGUARD_VERSION:-0.6.0}}
     volumes:
       - ./permguard/config.yml:/etc/permguard/config.yml:ro
       - permguard-tls:/etc/permguard/tls:ro
       - permguard-data:/var/lib/permguard
     # On the host's loopback, for the `permguard` CLI: Host, Control, Data and Authority Planes, each
     # on its usual port plus 10000, so the example runs beside a Permguard already on the usual ones.
+    # The decision pipeline shares this network: `host.docker.internal`, where Permguard Admin's ODL
+    # receiver listens, is the host's. Docker Desktop provides it; on Linux it has to be asked for.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "127.0.0.1:${PERMGUARD_HOST_PORT:-15443}:5443"
       - "127.0.0.1:${PERMGUARD_CONTROL_PORT:-16443}:6443"
@@ -129,7 +134,14 @@ services:
     image: permguard-spiffe/bootstrap:local
     user: "65532:65532"
     command: ["permguard.sh"]
+    # The server's network: its Control Plane is proved as `https://localhost:6443`, the name of its
+    # development certificate.
+    network_mode: "service:permguard"
+    environment:
+      PERMGUARD_CONTROL_URL: https://localhost:6443
     volumes:
+      # The volume's CA, `tls/ca.pem`, which every Plane is proved under: read only.
+      - permguard-data:/var/lib/permguard:ro
       - permguard-shared:/run/permguard
       - ./permguard/policies:/opt/policies:ro
     depends_on:
@@ -174,8 +186,9 @@ services:
     environment:
       SPIFFE_ENDPOINT_SOCKET: unix:///run/spire/sockets/agent.sock
       ORDERS_API_HOST: orders-api
-      ORDERS_API_SPIFFE_ID: spiffe://acme-shop.com/orders-api
-      PIPELINE_URL: http://decision-pipeline:8080
+      ORDERS_API_SPIFFE_ID: spiffe://acme-shop.com/global/local-region/platform/identity-pool/default/workload/orders-api
+      # The pipeline shares the server's network, to read its Control Plane as `localhost`.
+      PIPELINE_URL: http://permguard:8080
       # The BFF asks Permguard too, in its own ledger, before it calls the API.
       PERMGUARD_DATA_URL: http://permguard:7443
       PERMGUARD_LEDGER: shop-bff
@@ -200,15 +213,16 @@ services:
     <<: *services
     user: "10003:10003"
     command: ["python", "pipeline.py"]
+    # The server's network: its Control Plane is proved as `https://localhost:6443`, the name of its
+    # development certificate, under the volume's CA.
+    network_mode: "service:permguard"
     environment:
-      PERMGUARD_CONTROL_URL: http://permguard:6443
+      PERMGUARD_CONTROL_URL: https://localhost:6443
+      PERMGUARD_CA_FILE: /run/permguard/ca.pem
       # Both services' ledgers: the BFF's coarse check, then the API's fine one.
       PERMGUARD_LEDGERS: shop-bff,orders-api
       # Permguard Admin's ODL receiver (Settings › Observability), on the host. Empty: no export.
       ODL_OTLP_ENDPOINT: ${ODL_OTLP_ENDPOINT-http://host.docker.internal:14318/v1/traces}
-    extra_hosts:
-      # Docker Desktop provides it; on Linux it has to be asked for.
-      - "host.docker.internal:host-gateway"
     volumes:
       - permguard-shared:/run/permguard:ro
     stop_grace_period: 15s

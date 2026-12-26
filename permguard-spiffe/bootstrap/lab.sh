@@ -52,13 +52,20 @@ env)
     lab="$(cat)"
     jq -e 'type == "object"' >/dev/null 2>&1 <<<"${lab}" || fail "spiffe.json is not a JSON object"
     domain="$(value "${lab}" .trust_domain "trust domain")"
-    [ "${domain}" = permguard.lab ] ||
-        fail "the lab's trust domain is ${domain}: the example's SPIRE agent is configured for permguard.lab"
+    [ "${domain}" = cluster.local ] ||
+        fail "the lab's trust domain is ${domain}: the example's SPIRE agent is configured for cluster.local"
     printf 'LAB_TRUST_DOMAIN=%s\n' "${domain}"
     emit LAB_NETWORK .network "Docker network"
     emit LAB_SPIRE_SERVER .spire_server_container "SPIRE server's container"
-    emit LAB_APPLICATION_PREFIX .application_prefix "application prefix"
-    emit LAB_APPLICATION_IDENTIFIERS .application_identifier_prefix "application identifier prefix"
+    # A registered workload's SPIFFE ID, `spiffe://cluster.local/global/local-region/platform/
+    # identity-pool/default/workload/<name>`, and the Permguard ID the lab's SPIFFE Identity Source
+    # maps it to, the same path under `permguard://`.
+    emit LAB_WORKLOAD_PREFIX .workload_prefix "workload prefix"
+    emit LAB_WORKLOAD_IDENTIFIERS .workload_identifier_prefix "workload identifier prefix"
+    emit LAB_IDENTITY_SOURCE .identity_source "SPIFFE Identity Source"
+    # The operator's certificate and key, where Permguard Admin keeps them on this computer.
+    emit LAB_OPERATOR_CERT .operator.certificate "operator's certificate"
+    emit LAB_OPERATOR_KEY .operator.key "operator's key"
     emit LAB_PLATFORM .permguard.platform_plane.identifier "Platform Plane"
     emit LAB_PLATFORM_URL .permguard.platform_plane.url "Platform Plane's URL"
     emit LAB_CONTROL_PLANE .permguard.control_plane.identifier "Control Plane"

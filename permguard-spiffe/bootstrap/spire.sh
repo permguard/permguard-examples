@@ -32,7 +32,7 @@ token="$(spire-server token generate -spiffeID "${agent_id}" -ttl 600 -output js
 log "join token issued for ${agent_id}"
 
 for workload in "${workloads[@]}"; do
-    id="spiffe://${trust_domain}/${workload%%:*}"
+    id="spiffe://${trust_domain}/global/local-region/platform/identity-pool/default/workload/${workload%%:*}"
     uid="${workload##*:}"
     existing="$(spire-server entry show -spiffeID "${id}" -output json | jq '.entries // [] | length')"
     if [ "${existing}" -eq 0 ]; then
