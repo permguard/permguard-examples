@@ -91,7 +91,7 @@ name: keycloak
 kind: oidc
 issuer: ${KC_ISSUER}
 audience: account
-# Keycloak's own CA, read by the CLI and sent as the source's `tls.anchor.pem`: Permguard verifies
+# Keycloak's own CA, read by the CLI and sent as the source's tls.anchor.pem: Permguard verifies
 # Keycloak's discovery document and JWKS under it alone, never under its platform roots.
 tls:
   anchor:
