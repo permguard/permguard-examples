@@ -47,7 +47,7 @@ Click **Send Request** to execute the full 4-stage pipeline and inspect or diff 
 
 ### Testing with a local Permguard build
 
-By default, `docker-compose.yml` uses `ghcr.io/permguard/permguard/all-in-one:0.4.3` and `ghcr.io/permguard/permguard/cli:0.4.3`; 0.4.2 is the first release whose `oidc` Identity Source takes `tls.anchor`, the CA certificates Keycloak is served under; its identifiers are Permguard IDs (`permguard://cluster.local/global/local-region/platform/…`).
+By default, `docker-compose.yml` uses `ghcr.io/permguard/permguard/all-in-one:0.4.4` and `ghcr.io/permguard/permguard/cli:0.4.4`; 0.4.2 is the first release whose `oidc` Identity Source takes `tls.anchor`, the CA certificates Keycloak is served under; its identifiers are Permguard IDs (`permguard://cluster.local/global/local-region/platform/…`).
 To test against locally built images:
 
 ```bash
